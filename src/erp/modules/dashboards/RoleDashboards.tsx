@@ -1,4 +1,5 @@
 import React from 'react';
+import dayjs from 'dayjs';
 import {
   Area,
   AreaChart,
@@ -15,23 +16,26 @@ import { toast } from 'sonner';
 import { AcademicService, FeeService } from '../../services/erpService';
 import { useErpShallow } from '../../hooks/useErpSelectors';
 import { formatDate, formatINR } from '../../lib/utils';
+import { matchesSchoolScope } from '../../lib/schoolScope';
 import { Button, Card, PageHeader, StatCard, StatusText } from '../../components/ui';
 
 export function SchoolAdminDashboard() {
   const {
     activeSchoolId,
+    activeBranchId,
+    academicSession,
     schools,
     students,
-    staff,
     admissions,
     transactions,
     events,
     setRoute,
   } = useErpShallow((s) => ({
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     schools: s.schools,
     students: s.students,
-    staff: s.staff,
     admissions: s.admissions,
     transactions: s.transactions,
     events: s.events,
@@ -39,19 +43,33 @@ export function SchoolAdminDashboard() {
   }));
 
   const school = schools.find((s) => s.id === activeSchoolId) || schools[0];
-  const schoolStudents = students.filter((s) => s.schoolId === school.id);
-  const schoolStaff = staff.filter((s) => s.schoolId === school.id);
-  const schoolAdmissions = admissions.filter((a) => a.schoolId === school.id);
-  const schoolTxns = transactions.filter((t) => t.schoolId === school.id);
-  const schoolEvents = events.filter((e) => e.schoolId === school.id);
+  const scope = { schoolId: school.id, branchId: activeBranchId, academicSession };
+  const schoolStudents = students.filter((s) => matchesSchoolScope(s, scope));
+  const schoolAdmissions = admissions.filter((a) => matchesSchoolScope(a, scope));
+  const schoolTxns = transactions.filter((t) => matchesSchoolScope(t, scope));
+  const schoolEvents = events.filter((e) => matchesSchoolScope(e, scope));
 
   const totalCollected = schoolTxns
     .filter((t) => t.status === 'Paid')
     .reduce((sum, t) => sum + t.netPaidInr, 0);
+  const pendingAdmissions = schoolAdmissions.filter(
+    (admission) => admission.status !== 'Approved' && admission.status !== 'Rejected'
+  );
+  const outstandingInvoices = schoolTxns.filter(
+    (transaction) => transaction.status === 'Pending' || transaction.status === 'Overdue'
+  );
+  const outstandingTotal = outstandingInvoices.reduce(
+    (sum, transaction) => sum + transaction.amountInr + transaction.lateFeeInr,
+    0
+  );
   const avgAttendance =
     schoolStudents.length > 0
       ? schoolStudents.reduce((s, st) => s + st.attendancePercent, 0) / schoolStudents.length
-      : 94.8;
+      : null;
+  const upcomingEvents = schoolEvents
+    .filter((event) => event.date >= dayjs().format('YYYY-MM-DD'))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 5);
 
   return (
     <div className="space-y-6">
@@ -79,21 +97,20 @@ export function SchoolAdminDashboard() {
           onClick={() => setRoute('students')}
         />
         <StatCard
-          label="Teachers & Staff"
-          value={schoolStaff.length}
-          subtext={`${schoolStaff.filter((m) => m.category === 'Teaching').length} teaching · ${schoolStaff.filter((m) => m.category === 'Non-Teaching').length} support`}
-          onClick={() => setRoute('staff')}
+          label="Admissions to Review"
+          value={pendingAdmissions.length}
+          subtext="Applications awaiting a decision"
+          onClick={() => setRoute('admissions')}
         />
         <StatCard
-          label="Daily Attendance Rate"
-          value={`${avgAttendance.toFixed(1)}%`}
-          trend={{ text: 'Target ≥ 92%', positive: true }}
+          label="Average Attendance"
+          value={avgAttendance === null ? '—' : `${avgAttendance.toFixed(1)}%`}
           onClick={() => setRoute('attendance')}
         />
         <StatCard
-          label="Recent Fee Collection"
-          value={formatINR(totalCollected)}
-          subtext={`${schoolTxns.filter((t) => t.status === 'Pending' || t.status === 'Overdue').length} invoices pending`}
+          label="Outstanding Fee Dues"
+          value={formatINR(outstandingTotal)}
+          subtext={`${outstandingInvoices.length} invoices pending or overdue · ${formatINR(totalCollected)} collected`}
           onClick={() => setRoute('fees')}
         />
       </div>
@@ -140,7 +157,7 @@ export function SchoolAdminDashboard() {
             </button>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {schoolEvents.slice(0, 5).map((ev) => (
+            {upcomingEvents.map((ev) => (
               <div key={ev.id} className="py-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-slate-900 dark:text-white">{ev.title}</p>
@@ -151,6 +168,9 @@ export function SchoolAdminDashboard() {
                 <p className="text-[11px] text-slate-500 mt-0.5">{ev.type} · {ev.description}</p>
               </div>
             ))}
+            {upcomingEvents.length === 0 && (
+              <p className="py-4 text-xs text-slate-500">No upcoming events in this academic session.</p>
+            )}
           </div>
         </Card>
       </div>
@@ -225,6 +245,8 @@ export function SchoolAdminDashboard() {
 export function PrincipalDashboard() {
   const {
     activeSchoolId,
+    activeBranchId,
+    academicSession,
     schools,
     students,
     staff,
@@ -236,6 +258,8 @@ export function PrincipalDashboard() {
     setRoute,
   } = useErpShallow((s) => ({
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     schools: s.schools,
     students: s.students,
     staff: s.staff,
@@ -248,11 +272,16 @@ export function PrincipalDashboard() {
   }));
 
   const school = schools.find((s) => s.id === activeSchoolId) || schools[0];
-  const schoolStudents = students.filter((s) => s.schoolId === school.id && s.status === 'Active');
-  const schoolTeachers = staff.filter((s) => s.schoolId === school.id && s.category === 'Teaching');
-  const pendingLeaves = leaves.filter((l) => l.schoolId === school.id && l.status === 'Pending');
-  const pendingResults = results.filter((r) => r.schoolId === school.id && r.approvalStatus !== 'Approved');
-  const openComplaints = complaints.filter((c) => c.schoolId === school.id && c.status !== 'Resolved');
+  const scope = { schoolId: school.id, branchId: activeBranchId, academicSession };
+  const schoolStudents = students.filter((s) => matchesSchoolScope(s, scope) && s.status === 'Active');
+  const schoolTeachers = staff.filter((s) => matchesSchoolScope(s, scope) && s.category === 'Teaching');
+  const pendingLeaves = leaves.filter((l) => matchesSchoolScope(l, scope) && l.status === 'Pending');
+  const pendingResults = results.filter(
+    (r) => matchesSchoolScope(r, scope) && r.approvalStatus !== 'Approved'
+  );
+  const openComplaints = complaints.filter(
+    (c) => matchesSchoolScope(c, scope) && c.status !== 'Resolved'
+  );
 
   const avgScore =
     schoolStudents.length > 0
@@ -411,9 +440,20 @@ export function PrincipalDashboard() {
 }
 
 export function AccountantDashboard() {
-  const { activeSchoolId, schools, transactions, expenses, scholarships, setRoute } = useErpShallow(
+  const {
+    activeSchoolId,
+    activeBranchId,
+    academicSession,
+    schools,
+    transactions,
+    expenses,
+    scholarships,
+    setRoute,
+  } = useErpShallow(
     (s) => ({
       activeSchoolId: s.activeSchoolId,
+      activeBranchId: s.activeBranchId,
+      academicSession: s.academicSession,
       schools: s.schools,
       transactions: s.transactions,
       expenses: s.expenses,
@@ -422,8 +462,9 @@ export function AccountantDashboard() {
     })
   );
   const school = schools.find((s) => s.id === activeSchoolId) || schools[0];
-  const schoolTxns = transactions.filter((t) => t.schoolId === school.id);
-  const schoolExpenses = expenses.filter((e) => e.schoolId === school.id);
+  const scope = { schoolId: school.id, branchId: activeBranchId, academicSession };
+  const schoolTxns = transactions.filter((t) => matchesSchoolScope(t, scope));
+  const schoolExpenses = expenses.filter((e) => matchesSchoolScope(e, scope));
 
   const collectedTotal = schoolTxns
     .filter((t) => t.status === 'Paid')
@@ -433,7 +474,7 @@ export function AccountantDashboard() {
     .reduce((sum, t) => sum + t.amountInr + t.lateFeeInr, 0);
   const expenseTotal = schoolExpenses.reduce((sum, e) => sum + e.amountInr, 0);
   const concessionBudget = scholarships
-    .filter((s) => s.schoolId === school.id)
+    .filter((s) => matchesSchoolScope(s, scope))
     .reduce((sum, s) => sum + s.budgetAllocatedInr, 0);
 
   return (

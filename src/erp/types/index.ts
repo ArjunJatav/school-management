@@ -108,6 +108,11 @@ export interface SchoolTenant {
   createdAt: string;
 }
 
+export interface SchoolDataScope {
+  branchId?: string;
+  academicSession?: string;
+}
+
 export interface EducationBoard {
   id: string;
   code: string;
@@ -226,7 +231,7 @@ export interface BoardSchoolConfig {
 }
 
 // Module 2: Admissions
-export interface AdmissionApplication {
+export interface AdmissionApplication extends SchoolDataScope {
   id: string;
   schoolId: string;
   applicationNo: string;
@@ -250,7 +255,7 @@ export interface AdmissionApplication {
 }
 
 // Module 3: Students
-export interface StudentRecord {
+export interface StudentRecord extends SchoolDataScope {
   id: string;
   schoolId: string;
   branchId: string;
@@ -264,6 +269,7 @@ export interface StudentRecord {
   section: string;
   stream: 'General' | 'Science (PCM)' | 'Science (PCB)' | 'Commerce' | 'Arts / Humanities' | 'Vocational';
   academicSession: string;
+  academicHistory?: StudentAcademicHistory[];
   status: 'Active' | 'Promoted' | 'Transferred' | 'Withdrawn' | 'Alumni';
   attendancePercent: number;
   overallPercent: number;
@@ -281,8 +287,18 @@ export interface StudentRecord {
   documentsVerified: boolean;
 }
 
+export interface StudentAcademicHistory {
+  academicSession: string;
+  className: string;
+  section: string;
+  stream: StudentRecord['stream'];
+  attendancePercent: number;
+  overallPercent: number;
+  feeBalanceInr: number;
+}
+
 // Module 4: Academics
-export interface ClassSectionConfig {
+export interface ClassSectionConfig extends SchoolDataScope {
   id: string;
   schoolId: string;
   className: string;
@@ -294,7 +310,7 @@ export interface ClassSectionConfig {
   subjects: string[];
 }
 
-export interface AcademicEvent {
+export interface AcademicEvent extends SchoolDataScope {
   id: string;
   schoolId: string;
   title: string;
@@ -304,7 +320,7 @@ export interface AcademicEvent {
 }
 
 // Module 6: Attendance
-export interface AttendanceEntry {
+export interface AttendanceEntry extends SchoolDataScope {
   id: string;
   schoolId: string;
   date: string;
@@ -317,7 +333,7 @@ export interface AttendanceEntry {
 }
 
 // Module 7: Timetable
-export interface TimetableSlot {
+export interface TimetableSlot extends SchoolDataScope {
   id: string;
   schoolId: string;
   className: string;
@@ -333,7 +349,7 @@ export interface TimetableSlot {
 }
 
 // Module 8: Examinations & Results
-export interface ExamSchedule {
+export interface ExamSchedule extends SchoolDataScope {
   id: string;
   schoolId: string;
   name: string;
@@ -345,7 +361,7 @@ export interface ExamSchedule {
   status: 'Scheduled' | 'Marks Entry' | 'Pending Principal Approval' | 'Published';
 }
 
-export interface ExamResultRecord {
+export interface ExamResultRecord extends SchoolDataScope {
   id: string;
   schoolId: string;
   examId: string;
@@ -363,7 +379,7 @@ export interface ExamResultRecord {
 }
 
 // Module 9: Finance & Fees
-export interface FeeStructure {
+export interface FeeStructure extends SchoolDataScope {
   id: string;
   schoolId: string;
   className: string;
@@ -374,7 +390,7 @@ export interface FeeStructure {
   lateFeePerDayInr: number;
 }
 
-export interface FeeTransaction {
+export interface FeeTransaction extends SchoolDataScope {
   id: string;
   schoolId: string;
   receiptNo: string;
@@ -392,7 +408,7 @@ export interface FeeTransaction {
   collectedBy: string;
 }
 
-export interface ScholarshipDiscount {
+export interface ScholarshipDiscount extends SchoolDataScope {
   id: string;
   schoolId: string;
   title: string;
@@ -403,7 +419,7 @@ export interface ScholarshipDiscount {
   status: 'Active' | 'Inactive';
 }
 
-export interface ExpenseRecord {
+export interface ExpenseRecord extends SchoolDataScope {
   id: string;
   schoolId: string;
   voucherNo: string;
@@ -416,7 +432,7 @@ export interface ExpenseRecord {
 }
 
 // Module 10: Staff & HR
-export interface StaffMember {
+export interface StaffMember extends SchoolDataScope {
   id: string;
   schoolId: string;
   employeeCode: string;
@@ -432,9 +448,20 @@ export interface StaffMember {
   attendancePercent: number;
   performanceScore: number;
   status: 'Active' | 'On Leave' | 'Inactive';
+  academicHistory?: StaffAcademicHistory[];
 }
 
-export interface LeaveRequest {
+export interface StaffAcademicHistory {
+  academicSession: string;
+  designation: string;
+  department: string;
+  attendancePercent: number;
+  performanceScore: number;
+  monthlySalaryInr: number;
+  status: StaffMember['status'];
+}
+
+export interface LeaveRequest extends SchoolDataScope {
   id: string;
   schoolId: string;
   applicantName: string;
@@ -448,7 +475,7 @@ export interface LeaveRequest {
 }
 
 // Module 11: Transport
-export interface TransportRoute {
+export interface TransportRoute extends SchoolDataScope {
   id: string;
   schoolId: string;
   routeCode: string;
@@ -465,7 +492,7 @@ export interface TransportRoute {
 }
 
 // Module 12: Library
-export interface LibraryBook {
+export interface LibraryBook extends SchoolDataScope {
   id: string;
   schoolId: string;
   isbn: string;
@@ -480,7 +507,7 @@ export interface LibraryBook {
 }
 
 // Module 13: Inventory
-export interface InventoryItem {
+export interface InventoryItem extends SchoolDataScope {
   id: string;
   schoolId: string;
   sku: string;
@@ -496,7 +523,7 @@ export interface InventoryItem {
 }
 
 // Module 14: Communication & Complaints
-export interface CommunicationNotice {
+export interface CommunicationNotice extends SchoolDataScope {
   id: string;
   schoolId: string;
   title: string;
@@ -508,7 +535,7 @@ export interface CommunicationNotice {
   body: string;
 }
 
-export interface ParentComplaint {
+export interface ParentComplaint extends SchoolDataScope {
   id: string;
   schoolId: string;
   ticketNo: string;

@@ -45,6 +45,7 @@ import {
 } from '../../components/ui';
 import { DataTable } from '../../components/ui/DataTable';
 import { exportToCsv, formatDate, formatINR } from '../../lib/utils';
+import { matchesSchoolScope } from '../../lib/schoolScope';
 
 type FinanceTab =
   | 'overview'
@@ -94,6 +95,8 @@ export function FinanceModule({ route }: { route: ErpRoute }) {
     expenses,
     user,
     activeSchoolId,
+    activeBranchId,
+    academicSession,
     addFeeStructure,
     recordFeePayment,
     updateTransactionStatus,
@@ -109,6 +112,8 @@ export function FinanceModule({ route }: { route: ErpRoute }) {
     expenses: s.expenses,
     user: s.user,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     addFeeStructure: s.addFeeStructure,
     recordFeePayment: s.recordFeePayment,
     updateTransactionStatus: s.updateTransactionStatus,
@@ -122,24 +127,39 @@ export function FinanceModule({ route }: { route: ErpRoute }) {
   const activeTab: FinanceTab = route === 'fees' ? adminTab : routeToInitialTab(route);
 
   const schoolStudents = useMemo(
-    () => students.filter((s) => s.schoolId === activeSchoolId),
-    [students, activeSchoolId]
+    () =>
+      students.filter((s) =>
+        matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [students, activeSchoolId, activeBranchId, academicSession]
   );
   const schoolStructures = useMemo(
-    () => feeStructures.filter((f) => f.schoolId === activeSchoolId),
-    [feeStructures, activeSchoolId]
+    () =>
+      feeStructures.filter((f) =>
+        matchesSchoolScope(f, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [feeStructures, activeSchoolId, activeBranchId, academicSession]
   );
   const schoolTxns = useMemo(
-    () => transactions.filter((t) => t.schoolId === activeSchoolId),
-    [transactions, activeSchoolId]
+    () =>
+      transactions.filter((t) =>
+        matchesSchoolScope(t, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [transactions, activeSchoolId, activeBranchId, academicSession]
   );
   const schoolScholarships = useMemo(
-    () => scholarships.filter((sc) => sc.schoolId === activeSchoolId),
-    [scholarships, activeSchoolId]
+    () =>
+      scholarships.filter((sc) =>
+        matchesSchoolScope(sc, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [scholarships, activeSchoolId, activeBranchId, academicSession]
   );
   const schoolExpenses = useMemo(
-    () => expenses.filter((e) => e.schoolId === activeSchoolId),
-    [expenses, activeSchoolId]
+    () =>
+      expenses.filter((e) =>
+        matchesSchoolScope(e, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [expenses, activeSchoolId, activeBranchId, academicSession]
   );
 
   // Modals & Interactive States

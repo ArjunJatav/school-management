@@ -43,6 +43,7 @@ import {
 } from '../../components/ui';
 import { DataTable } from '../../components/ui/DataTable';
 import { exportToCsv, formatDate } from '../../lib/utils';
+import { matchesSchoolScope } from '../../lib/schoolScope';
 
 export function AcademicsBoardModule({ route }: { route: ErpRoute }) {
   if (route === 'board-engine') return <BoardConfigEngineView />;
@@ -74,6 +75,7 @@ function AcademicsStructureView({ isPrincipalView }: { isPrincipalView: boolean 
     events,
     staff,
     activeSchoolId,
+    activeBranchId,
     academicSession,
     addClassSection,
     addAcademicEvent,
@@ -82,22 +84,34 @@ function AcademicsStructureView({ isPrincipalView }: { isPrincipalView: boolean 
     events: s.events,
     staff: s.staff,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
     academicSession: s.academicSession,
     addClassSection: s.addClassSection,
     addAcademicEvent: s.addAcademicEvent,
   }));
 
   const schoolClasses = useMemo(
-    () => classSections.filter((c) => c.schoolId === activeSchoolId),
-    [classSections, activeSchoolId]
+    () =>
+      classSections.filter((c) =>
+        matchesSchoolScope(c, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [classSections, activeSchoolId, activeBranchId, academicSession]
   );
   const schoolEvents = useMemo(
-    () => events.filter((e) => e.schoolId === activeSchoolId),
-    [events, activeSchoolId]
+    () =>
+      events.filter((e) =>
+        matchesSchoolScope(e, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [events, activeSchoolId, activeBranchId, academicSession]
   );
   const teachers = useMemo(
-    () => staff.filter((s) => s.schoolId === activeSchoolId && s.category === 'Teaching'),
-    [staff, activeSchoolId]
+    () =>
+      staff.filter(
+        (s) =>
+          matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession }) &&
+          s.category === 'Teaching'
+      ),
+    [staff, activeSchoolId, activeBranchId, academicSession]
   );
 
   const [classModalOpen, setClassModalOpen] = useState(false);
@@ -888,11 +902,13 @@ function BoardConfigEngineView() {
  * MODULE 6: ATTENDANCE MANAGEMENT (STUDENT & STAFF)
  * ========================================================================== */
 function AttendanceView({ isPrincipalView }: { isPrincipalView: boolean }) {
-  const { students, staff, attendance, activeSchoolId, markAttendance } = useErpShallow((s) => ({
+  const { students, staff, attendance, activeSchoolId, activeBranchId, academicSession, markAttendance } = useErpShallow((s) => ({
     students: s.students,
     staff: s.staff,
     attendance: s.attendance,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     markAttendance: s.markAttendance,
   }));
   const [tab, setTab] = useState<'students' | 'staff'>('students');
@@ -903,20 +919,28 @@ function AttendanceView({ isPrincipalView }: { isPrincipalView: boolean }) {
     () =>
       students.filter(
         (s) =>
-          s.schoolId === activeSchoolId &&
+          matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession }) &&
           (s.status === 'Active' || s.status === 'Promoted') &&
           (selectedClass === 'ALL' || s.className === selectedClass)
       ),
-    [students, activeSchoolId, selectedClass]
+    [students, activeSchoolId, activeBranchId, academicSession, selectedClass]
   );
 
   const schoolStaff = useMemo(
-    () => staff.filter((s) => s.schoolId === activeSchoolId),
-    [staff, activeSchoolId]
+    () =>
+      staff.filter((s) =>
+        matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [staff, activeSchoolId, activeBranchId, academicSession]
   );
 
   const statusForStudent = (studentId: string): AttendanceEntry['status'] => {
-    const found = attendance.find((a) => a.studentId === studentId && a.date === date);
+    const found = attendance.find(
+      (a) =>
+        a.studentId === studentId &&
+        a.date === date &&
+        matchesSchoolScope(a, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+    );
     return found?.status || 'Present';
   };
 
@@ -1023,7 +1047,19 @@ function AttendanceView({ isPrincipalView }: { isPrincipalView: boolean }) {
               className="w-36 h-9 text-xs"
             >
               <option value="ALL">All Classes</option>
-              {Array.from(new Set(students.filter((s) => s.schoolId === activeSchoolId).map((s) => s.className))).map(
+              {Array.from(
+                new Set(
+                  students
+                    .filter((s) =>
+                      matchesSchoolScope(s, {
+                        schoolId: activeSchoolId,
+                        branchId: activeBranchId,
+                        academicSession,
+                      })
+                    )
+                    .map((s) => s.className)
+                )
+              ).map(
                 (cls) => (
                   <option key={cls} value={cls}>
                     {cls}
@@ -1151,6 +1187,8 @@ function TimetableView() {
     classSections,
     staff,
     activeSchoolId,
+    activeBranchId,
+    academicSession,
     addTimetableSlot,
     deleteTimetableSlot,
   } = useErpShallow((s) => ({
@@ -1158,16 +1196,27 @@ function TimetableView() {
     classSections: s.classSections,
     staff: s.staff,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     addTimetableSlot: s.addTimetableSlot,
     deleteTimetableSlot: s.deleteTimetableSlot,
   }));
 
   const schoolSlots = useMemo(
-    () => timetable.filter((t) => t.schoolId === activeSchoolId),
-    [timetable, activeSchoolId]
+    () =>
+      timetable.filter((t) =>
+        matchesSchoolScope(t, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [timetable, activeSchoolId, activeBranchId, academicSession]
   );
-  const schoolClasses = classSections.filter((c) => c.schoolId === activeSchoolId);
-  const teachers = staff.filter((s) => s.schoolId === activeSchoolId && s.category === 'Teaching');
+  const schoolClasses = classSections.filter((c) =>
+    matchesSchoolScope(c, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+  );
+  const teachers = staff.filter(
+    (s) =>
+      matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession }) &&
+      s.category === 'Teaching'
+  );
 
   const [viewMode, setViewMode] = useState<'class' | 'teacher'>('class');
   const [selectedClassKey, setSelectedClassKey] = useState(
@@ -1448,6 +1497,8 @@ function ExamsResultsView({
     schools,
     boardConfigs,
     activeSchoolId,
+    activeBranchId,
+    academicSession,
     addExam,
     updateExamStatus,
     saveExamResult,
@@ -1459,6 +1510,8 @@ function ExamsResultsView({
     schools: s.schools,
     boardConfigs: s.boardConfigs,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     addExam: s.addExam,
     updateExamStatus: s.updateExamStatus,
     saveExamResult: s.saveExamResult,
@@ -1474,16 +1527,27 @@ function ExamsResultsView({
   const boardConfig =
     boardConfigs.find((c) => c.schoolId === activeSchoolId) || boardConfigs[0];
   const schoolExams = useMemo(
-    () => exams.filter((e) => e.schoolId === activeSchoolId),
-    [exams, activeSchoolId]
+    () =>
+      exams.filter((e) =>
+        matchesSchoolScope(e, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [exams, activeSchoolId, activeBranchId, academicSession]
   );
   const schoolResults = useMemo(
-    () => results.filter((r) => r.schoolId === activeSchoolId),
-    [results, activeSchoolId]
+    () =>
+      results.filter((r) =>
+        matchesSchoolScope(r, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [results, activeSchoolId, activeBranchId, academicSession]
   );
   const schoolStudents = useMemo(
-    () => students.filter((s) => s.schoolId === activeSchoolId && s.status === 'Active'),
-    [students, activeSchoolId]
+    () =>
+      students.filter(
+        (s) =>
+          matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession }) &&
+          s.status === 'Active'
+      ),
+    [students, activeSchoolId, activeBranchId, academicSession]
   );
 
   // New exam state

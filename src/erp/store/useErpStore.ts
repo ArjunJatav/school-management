@@ -69,6 +69,7 @@ import {
 import { z } from 'zod';
 import { uid } from '../lib/utils';
 import { createTypedStorage } from '../lib/storage';
+import { initializeSchoolScope } from '../lib/schoolScope';
 import {
   defaultRouteForRole,
   isValidRoute,
@@ -190,6 +191,9 @@ interface ErpState {
 }
 
 const DEMO_SESSION_KEY = 'bharated_erp_demo_session_v1';
+const initializeSchoolRecords = <
+  T extends { schoolId: string; branchId?: string; academicSession?: string },
+>(records: readonly T[]) => initializeSchoolScope(records, '2026-27');
 
 const persistedUserSchema: z.ZodType<AuthUser> = z.object({
   id: z.string(),
@@ -245,12 +249,18 @@ function clearDemoSession(): void {
 }
 
 const initialPersisted = loadDemoSession();
+const initialActiveSchoolId = initialPersisted.activeSchoolId || 'SCH-001';
+const initialSchool = INITIAL_SCHOOLS.find((school) => school.id === initialActiveSchoolId) || INITIAL_SCHOOLS[0];
+const initialActiveBranchId =
+  initialSchool.branches.find((branch) => branch.id === initialPersisted.activeBranchId)?.id ||
+  initialSchool.branches[0]?.id ||
+  '';
 
 export const useErpStore = create<ErpState>((set, get) => ({
   user: initialPersisted.user ?? null,
   activeRoute: initialPersisted.activeRoute ?? 'sa-dashboard',
-  activeSchoolId: initialPersisted.activeSchoolId ?? 'SCH-001',
-  activeBranchId: initialPersisted.activeBranchId ?? 'BR-001-A',
+  activeSchoolId: initialActiveSchoolId,
+  activeBranchId: initialActiveBranchId,
   academicSession: initialPersisted.academicSession ?? '2026-27',
   language: 'en',
   theme: initialPersisted.theme ?? 'light',
@@ -271,25 +281,25 @@ export const useErpStore = create<ErpState>((set, get) => ({
   moduleFlags: INITIAL_MODULE_FLAGS,
   auditLogs: INITIAL_AUDIT_LOGS,
   boardConfigs: INITIAL_BOARD_CONFIGS,
-  admissions: INITIAL_ADMISSIONS,
-  students: INITIAL_STUDENTS,
-  classSections: INITIAL_CLASS_SECTIONS,
-  events: INITIAL_EVENTS,
-  attendance: INITIAL_ATTENDANCE,
-  timetable: INITIAL_TIMETABLE,
-  exams: INITIAL_EXAMS,
-  results: INITIAL_RESULTS,
-  feeStructures: INITIAL_FEE_STRUCTURES,
-  transactions: INITIAL_TRANSACTIONS,
-  scholarships: INITIAL_SCHOLARSHIPS,
-  expenses: INITIAL_EXPENSES,
-  staff: INITIAL_STAFF,
-  leaves: INITIAL_LEAVES,
+  admissions: initializeSchoolRecords(INITIAL_ADMISSIONS),
+  students: initializeSchoolRecords(INITIAL_STUDENTS),
+  classSections: initializeSchoolRecords(INITIAL_CLASS_SECTIONS),
+  events: initializeSchoolRecords(INITIAL_EVENTS),
+  attendance: initializeSchoolRecords(INITIAL_ATTENDANCE),
+  timetable: initializeSchoolRecords(INITIAL_TIMETABLE),
+  exams: initializeSchoolRecords(INITIAL_EXAMS),
+  results: initializeSchoolRecords(INITIAL_RESULTS),
+  feeStructures: initializeSchoolRecords(INITIAL_FEE_STRUCTURES),
+  transactions: initializeSchoolRecords(INITIAL_TRANSACTIONS),
+  scholarships: initializeSchoolRecords(INITIAL_SCHOLARSHIPS),
+  expenses: initializeSchoolRecords(INITIAL_EXPENSES),
+  staff: initializeSchoolRecords(INITIAL_STAFF),
+  leaves: initializeSchoolRecords(INITIAL_LEAVES),
   routes: INITIAL_ROUTES,
   books: INITIAL_BOOKS,
   inventory: INITIAL_INVENTORY,
-  notices: INITIAL_NOTICES,
-  complaints: INITIAL_COMPLAINTS,
+  notices: initializeSchoolRecords(INITIAL_NOTICES),
+  complaints: initializeSchoolRecords(INITIAL_COMPLAINTS),
 
   loginAsRole: (role, schoolId, customEmail) => {
     const baseUser = DEMO_USERS[role];
@@ -499,6 +509,8 @@ export const useErpStore = create<ErpState>((set, get) => ({
   addAdmission: (app) => {
     const created: AdmissionApplication = {
       ...app,
+      branchId: app.branchId || get().activeBranchId,
+      academicSession: app.academicSession || get().academicSession,
       id: uid('ADM'),
       applicationNo: `APP-${dayjs().format('YYYY')}-${Math.floor(1000 + Math.random() * 8999)}`,
       appliedDate: dayjs().format('YYYY-MM-DD'),
@@ -517,7 +529,7 @@ export const useErpStore = create<ErpState>((set, get) => ({
     if (app && status === 'Approved') {
       get().addStudent({
         schoolId: app.schoolId,
-        branchId: get().activeBranchId || 'BR-001-A',
+        branchId: app.branchId || get().activeBranchId || 'BR-001-A',
         rollNo: `${app.applyingClass.replace('Class ', '')}A-${Math.floor(20 + Math.random() * 40)}`,
         fullName: app.studentName,
         gender: 'Other',
@@ -526,7 +538,7 @@ export const useErpStore = create<ErpState>((set, get) => ({
         className: app.applyingClass,
         section: 'A',
         stream: (app.stream as StudentRecord['stream']) || 'General',
-        academicSession: get().academicSession,
+        academicSession: app.academicSession || get().academicSession,
         status: 'Active',
         attendancePercent: 100,
         overallPercent: 0,
@@ -558,6 +570,8 @@ export const useErpStore = create<ErpState>((set, get) => ({
   addStudent: (student) => {
     const created: StudentRecord = {
       ...student,
+      branchId: student.branchId || get().activeBranchId,
+      academicSession: student.academicSession || get().academicSession,
       id: uid('STU'),
       admissionNo: `ERP-${dayjs().format('YYYY')}-${Math.floor(1000 + Math.random() * 8999)}`,
     };
@@ -581,41 +595,77 @@ export const useErpStore = create<ErpState>((set, get) => ({
   },
 
   addClassSection: (cls) =>
-    set((s) => ({ classSections: [...s.classSections, { ...cls, id: uid('CLS') }] })),
+    set((s) => ({
+      classSections: [
+        ...s.classSections,
+        {
+          ...cls,
+          branchId: cls.branchId || get().activeBranchId,
+          academicSession: cls.academicSession || get().academicSession,
+          id: uid('CLS'),
+        },
+      ],
+    })),
 
   addAcademicEvent: (evt) =>
-    set((s) => ({ events: [{ ...evt, id: uid('EVT') }, ...s.events] })),
+    set((s) => ({
+      events: [
+        {
+          ...evt,
+          branchId: evt.branchId || get().activeBranchId,
+          academicSession: evt.academicSession || get().academicSession,
+          id: uid('EVT'),
+        },
+        ...s.events,
+      ],
+    })),
 
   markAttendance: (entry) =>
     set((s) => {
+      const scopedEntry = {
+        ...entry,
+        branchId: entry.branchId || get().activeBranchId,
+        academicSession: entry.academicSession || get().academicSession,
+      };
       const idx = s.attendance.findIndex(
-        (a) => a.studentId === entry.studentId && a.date === entry.date
+        (a) =>
+          a.studentId === scopedEntry.studentId &&
+          a.date === scopedEntry.date &&
+          a.branchId === scopedEntry.branchId &&
+          a.academicSession === scopedEntry.academicSession
       );
       if (idx >= 0) {
         const copy = [...s.attendance];
-        copy[idx] = { ...copy[idx], ...entry };
+        copy[idx] = { ...copy[idx], ...scopedEntry };
         return { attendance: copy };
       }
-      return { attendance: [{ ...entry, id: uid('ATT') }, ...s.attendance] };
+      return { attendance: [{ ...scopedEntry, id: uid('ATT') }, ...s.attendance] };
     }),
 
   addTimetableSlot: (slot) => {
+    const scopedSlot = {
+      ...slot,
+      branchId: slot.branchId || get().activeBranchId,
+      academicSession: slot.academicSession || get().academicSession,
+    };
     const existing = get().timetable.find(
       (t) =>
-        t.schoolId === slot.schoolId &&
-        t.day === slot.day &&
-        t.period === slot.period &&
-        (t.teacherId === slot.teacherId ||
-          (t.className === slot.className && t.section === slot.section))
+        t.schoolId === scopedSlot.schoolId &&
+        t.branchId === scopedSlot.branchId &&
+        t.academicSession === scopedSlot.academicSession &&
+        t.day === scopedSlot.day &&
+        t.period === scopedSlot.period &&
+        (t.teacherId === scopedSlot.teacherId ||
+          (t.className === scopedSlot.className && t.section === scopedSlot.section))
     );
     if (existing) {
       const reason =
-        existing.teacherId === slot.teacherId
-          ? `Conflict detected: ${slot.teacherName} is already teaching ${existing.className}-${existing.section} in Period ${slot.period} on ${slot.day}.`
-          : `Conflict detected: ${slot.className}-${slot.section} already has ${existing.subject} scheduled in Period ${slot.period} on ${slot.day}.`;
+        existing.teacherId === scopedSlot.teacherId
+          ? `Conflict detected: ${scopedSlot.teacherName} is already teaching ${existing.className}-${existing.section} in Period ${scopedSlot.period} on ${scopedSlot.day}.`
+          : `Conflict detected: ${scopedSlot.className}-${scopedSlot.section} already has ${existing.subject} scheduled in Period ${scopedSlot.period} on ${scopedSlot.day}.`;
       return { ok: false, conflict: reason };
     }
-    set((s) => ({ timetable: [...s.timetable, { ...slot, id: uid('TT') }] }));
+    set((s) => ({ timetable: [...s.timetable, { ...scopedSlot, id: uid('TT') }] }));
     return { ok: true };
   },
 
@@ -623,7 +673,17 @@ export const useErpStore = create<ErpState>((set, get) => ({
     set((s) => ({ timetable: s.timetable.filter((t) => t.id !== id) })),
 
   addExam: (exam) => {
-    set((s) => ({ exams: [{ ...exam, id: uid('EXM') }, ...s.exams] }));
+    set((s) => ({
+      exams: [
+        {
+          ...exam,
+          branchId: exam.branchId || get().activeBranchId,
+          academicSession: exam.academicSession || get().academicSession,
+          id: uid('EXM'),
+        },
+        ...s.exams,
+      ],
+    }));
     get().addAuditLog('Examinations', 'SCHEDULE_EXAM', `Scheduled ${exam.name} for ${exam.className}.`);
   },
 
@@ -633,7 +693,17 @@ export const useErpStore = create<ErpState>((set, get) => ({
     })),
 
   saveExamResult: (result) => {
-    set((s) => ({ results: [{ ...result, id: uid('RES') }, ...s.results] }));
+    set((s) => ({
+      results: [
+        {
+          ...result,
+          branchId: result.branchId || get().activeBranchId,
+          academicSession: result.academicSession || get().academicSession,
+          id: uid('RES'),
+        },
+        ...s.results,
+      ],
+    }));
     get().addAuditLog('Examinations', 'ENTER_MARKS', `Recorded ${result.examName} marks for ${result.studentName} (${result.percentage}%).`);
   },
 
@@ -645,11 +715,24 @@ export const useErpStore = create<ErpState>((set, get) => ({
   },
 
   addFeeStructure: (fee) =>
-    set((s) => ({ feeStructures: [...s.feeStructures, { ...fee, id: uid('FEE') }] })),
+    set((s) => ({
+      feeStructures: [
+        {
+          ...fee,
+          branchId: fee.branchId || get().activeBranchId,
+          academicSession: fee.academicSession || get().academicSession,
+          id: uid('FEE'),
+        },
+        ...s.feeStructures,
+      ],
+    })),
 
   recordFeePayment: (txn) => {
+    const student = get().students.find((item) => item.id === txn.studentId);
     const created: FeeTransaction = {
       ...txn,
+      branchId: txn.branchId || student?.branchId || get().activeBranchId,
+      academicSession: txn.academicSession || student?.academicSession || get().academicSession,
       id: uid('TXN'),
       receiptNo: `RCP-${dayjs().format('YYYY')}-${Math.floor(1000 + Math.random() * 8999)}`,
     };
@@ -673,11 +756,23 @@ export const useErpStore = create<ErpState>((set, get) => ({
   },
 
   addScholarship: (item) =>
-    set((s) => ({ scholarships: [{ ...item, id: uid('SCHOL') }, ...s.scholarships] })),
+    set((s) => ({
+      scholarships: [
+        {
+          ...item,
+          branchId: item.branchId || get().activeBranchId,
+          academicSession: item.academicSession || get().academicSession,
+          id: uid('SCHOL'),
+        },
+        ...s.scholarships,
+      ],
+    })),
 
   addExpense: (exp) => {
     const created: ExpenseRecord = {
       ...exp,
+      branchId: exp.branchId || get().activeBranchId,
+      academicSession: exp.academicSession || get().academicSession,
       id: uid('EXP'),
       voucherNo: `VCH-${dayjs().format('YYYY')}-${Math.floor(400 + Math.random() * 599)}`,
     };
@@ -693,6 +788,8 @@ export const useErpStore = create<ErpState>((set, get) => ({
   addStaff: (member) => {
     const created: StaffMember = {
       ...member,
+      branchId: member.branchId || get().activeBranchId,
+      academicSession: member.academicSession || get().academicSession,
       id: uid('STF'),
       employeeCode: `EMP-${Math.floor(300 + Math.random() * 699)}`,
     };
@@ -706,7 +803,17 @@ export const useErpStore = create<ErpState>((set, get) => ({
     })),
 
   addLeaveRequest: (leave) =>
-    set((s) => ({ leaves: [{ ...leave, id: uid('LV') }, ...s.leaves] })),
+    set((s) => ({
+      leaves: [
+        {
+          ...leave,
+          branchId: leave.branchId || get().activeBranchId,
+          academicSession: leave.academicSession || get().academicSession,
+          id: uid('LV'),
+        },
+        ...s.leaves,
+      ],
+    })),
 
   updateLeaveStatus: (id, status) => {
     set((s) => ({
@@ -716,10 +823,30 @@ export const useErpStore = create<ErpState>((set, get) => ({
   },
 
   addTransportRoute: (route) =>
-    set((s) => ({ routes: [...s.routes, { ...route, id: uid('RT') }] })),
+    set((s) => ({
+      routes: [
+        {
+          ...route,
+          branchId: route.branchId || get().activeBranchId,
+          academicSession: route.academicSession || get().academicSession,
+          id: uid('RT'),
+        },
+        ...s.routes,
+      ],
+    })),
 
   addLibraryBook: (book) =>
-    set((s) => ({ books: [{ ...book, id: uid('BK') }, ...s.books] })),
+    set((s) => ({
+      books: [
+        {
+          ...book,
+          branchId: book.branchId || get().activeBranchId,
+          academicSession: book.academicSession || get().academicSession,
+          id: uid('BK'),
+        },
+        ...s.books,
+      ],
+    })),
 
   toggleBookIssue: (id, studentName) =>
     set((s) => ({
@@ -744,11 +871,23 @@ export const useErpStore = create<ErpState>((set, get) => ({
     })),
 
   addInventoryItem: (item) =>
-    set((s) => ({ inventory: [{ ...item, id: uid('INV') }, ...s.inventory] })),
+    set((s) => ({
+      inventory: [
+        {
+          ...item,
+          branchId: item.branchId || get().activeBranchId,
+          academicSession: item.academicSession || get().academicSession,
+          id: uid('INV'),
+        },
+        ...s.inventory,
+      ],
+    })),
 
   publishNotice: (notice) => {
     const created: CommunicationNotice = {
       ...notice,
+      branchId: notice.branchId || get().activeBranchId,
+      academicSession: notice.academicSession || get().academicSession,
       id: uid('NTC'),
       publishedDate: dayjs().format('YYYY-MM-DD'),
     };

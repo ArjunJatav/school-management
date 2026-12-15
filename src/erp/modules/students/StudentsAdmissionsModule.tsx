@@ -46,6 +46,7 @@ import {
 } from '../../components/ui';
 import { DataTable } from '../../components/ui/DataTable';
 import { exportToCsv, formatDate, formatINR } from '../../lib/utils';
+import { matchesSchoolScope } from '../../lib/schoolScope';
 
 const INDIAN_CLASSES = [
   'Nursery',
@@ -465,6 +466,8 @@ function AdmissionsView() {
     user,
     admissions,
     activeSchoolId,
+    activeBranchId,
+    academicSession,
     addAdmission,
     updateAdmissionStatus,
     toggleAdmissionDoc,
@@ -472,6 +475,8 @@ function AdmissionsView() {
     user: s.user,
     admissions: s.admissions,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     addAdmission: s.addAdmission,
     updateAdmissionStatus: s.updateAdmissionStatus,
     toggleAdmissionDoc: s.toggleAdmissionDoc,
@@ -484,8 +489,11 @@ function AdmissionsView() {
   const [rejectionReason, setRejectionReason] = useState('');
 
   const schoolApps = useMemo(
-    () => admissions.filter((a) => a.schoolId === activeSchoolId),
-    [admissions, activeSchoolId]
+    () =>
+      admissions.filter((a) =>
+        matchesSchoolScope(a, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [admissions, activeSchoolId, activeBranchId, academicSession]
   );
 
   const filtered = useMemo(
@@ -1010,8 +1018,11 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
   const [deleteTarget, setDeleteTarget] = useState<StudentRecord | null>(null);
 
   const schoolStudents = useMemo(
-    () => students.filter((s) => s.schoolId === activeSchoolId),
-    [students, activeSchoolId]
+    () =>
+      students.filter((s) =>
+        matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+      ),
+    [students, activeSchoolId, activeBranchId, academicSession]
   );
 
   const filtered = useMemo(
@@ -1118,12 +1129,38 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
 
   const promoteStudent = (st: StudentRecord) => {
     const idx = INDIAN_CLASSES.indexOf(st.className);
+    const academicHistory = [
+      ...(st.academicHistory || []),
+      {
+        academicSession: st.academicSession,
+        className: st.className,
+        section: st.section,
+        stream: st.stream,
+        attendancePercent: st.attendancePercent,
+        overallPercent: st.overallPercent,
+        feeBalanceInr: st.feeBalanceInr,
+      },
+    ];
+
     if (idx >= INDIAN_CLASSES.length - 1) {
-      updateStudent(st.id, { status: 'Alumni' });
+      updateStudent(st.id, { academicHistory, status: 'Alumni' });
       toast.success(`${st.fullName} graduated and moved to Alumni directory`);
     } else {
+      const sessionParts = /^(\d{4})-(\d{2})$/.exec(st.academicSession);
+      if (!sessionParts) {
+        toast.error(`Cannot promote ${st.fullName}: academic session is invalid.`);
+        return;
+      }
+
+      const nextStartYear = Number(sessionParts[1]) + 1;
+      const nextEndYear = (Number(sessionParts[2]) + 1) % 100;
       const nextClass = INDIAN_CLASSES[idx + 1];
-      updateStudent(st.id, { className: nextClass, status: 'Promoted' });
+      updateStudent(st.id, {
+        academicHistory,
+        academicSession: `${nextStartYear}-${String(nextEndYear).padStart(2, '0')}`,
+        className: nextClass,
+        status: 'Promoted',
+      });
       toast.success(`${st.fullName} promoted to ${nextClass}`);
     }
   };
@@ -1379,6 +1416,9 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
               l.details.toLowerCase().includes(liveDrawer.fullName.toLowerCase()) ||
               l.details.includes(liveDrawer.id)
           );
+          const academicHistory = [...(liveDrawer.academicHistory || [])].sort((a, b) =>
+            b.academicSession.localeCompare(a.academicSession)
+          );
           const tabs = [
             { id: 'overview' as const, label: 'Overview' },
             { id: 'personal' as const, label: 'Personal' },
@@ -1388,7 +1428,7 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
             { id: 'exams' as const, label: 'Exams' },
             { id: 'fees' as const, label: 'Fees' },
             { id: 'documents' as const, label: 'Documents' },
-            { id: 'previous' as const, label: 'Prev School' },
+            { id: 'previous' as const, label: 'History' },
             { id: 'activity' as const, label: 'Activity' },
           ];
 
@@ -1402,21 +1442,28 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
                 <StatusText status={liveDrawer.status} />
               </div>
 
-              <div className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-md">
-                {tabs.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setProfileTab(t.id)}
-                    className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
-                      profileTab === t.id
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="student-profile-section"
+                  className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+                >
+                  Profile section
+                </label>
+                <Select
+                  id="student-profile-section"
+                  value={profileTab}
+                  onChange={(event) => {
+                    const selectedTab = tabs.find((tab) => tab.id === event.target.value);
+                    if (selectedTab) setProfileTab(selectedTab.id);
+                  }}
+                  className="h-10"
+                >
+                  {tabs.map((tab) => (
+                    <option key={tab.id} value={tab.id}>
+                      {tab.label}
+                    </option>
+                  ))}
+                </Select>
               </div>
 
               {profileTab === 'overview' && (
@@ -1604,11 +1651,44 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
               )}
 
               {profileTab === 'previous' && (
-                <div className="space-y-2 text-xs">
-                  <p className="text-slate-500">Previous Institution Attended</p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{liveDrawer.previousSchool}</p>
-                  <p className="text-slate-500 pt-2">Transport Route Assigned</p>
-                  <p className="font-mono text-slate-900 dark:text-white">{liveDrawer.transportRouteId || 'Self / Parent Drop'}</p>
+                <div className="space-y-5 text-xs">
+                  <section className="space-y-2">
+                    <h3 className="font-semibold text-slate-900 dark:text-white">Previous Academic Years</h3>
+                    {academicHistory.length === 0 ? (
+                      <p className="text-slate-500">No previous academic-year records are available yet.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {academicHistory.map((record) => (
+                          <div
+                            key={record.academicSession}
+                            className="p-3 rounded-md border border-slate-200 dark:border-slate-800"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-semibold text-slate-900 dark:text-white">
+                                AY {record.academicSession}
+                              </p>
+                              <p className="text-slate-600 dark:text-slate-400">
+                                {record.className}-{record.section} · {record.stream}
+                              </p>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 mt-2 text-slate-600 dark:text-slate-400">
+                              <p>Attendance <span className="font-mono text-slate-900 dark:text-white">{record.attendancePercent}%</span></p>
+                              <p>Average <span className="font-mono text-slate-900 dark:text-white">{record.overallPercent}%</span></p>
+                              <p>Fee balance <span className="font-mono text-slate-900 dark:text-white">{formatINR(record.feeBalanceInr)}</span></p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                  <section className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-4">
+                    <h3 className="font-semibold text-slate-900 dark:text-white">Previous Institution</h3>
+                    <p className="text-slate-600 dark:text-slate-400">{liveDrawer.previousSchool}</p>
+                    <p className="text-slate-500 pt-1">Transport Route Assigned</p>
+                    <p className="font-mono text-slate-900 dark:text-white">
+                      {liveDrawer.transportRouteId || 'Self / Parent Drop'}
+                    </p>
+                  </section>
                 </div>
               )}
 
@@ -1976,14 +2056,17 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
  * CERTIFICATES GENERATOR (TC, BONAFIDE, CHARACTER, ID CARD)
  * ========================================================================== */
 function CertificatesView() {
-  const { students, schools, activeSchoolId, academicSession } = useErpShallow((s) => ({
+  const { students, schools, activeSchoolId, activeBranchId, academicSession } = useErpShallow((s) => ({
     students: s.students,
     schools: s.schools,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
     academicSession: s.academicSession,
   }));
   const school = schools.find((s) => s.id === activeSchoolId) || schools[0];
-  const schoolStudents = students.filter((s) => s.schoolId === activeSchoolId);
+  const schoolStudents = students.filter((s) =>
+    matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+  );
 
   const [certType, setCertType] = useState<'TC' | 'BONAFIDE' | 'CHARACTER'>('BONAFIDE');
   const [studentId, setStudentId] = useState(schoolStudents[0]?.id || '');

@@ -10,6 +10,7 @@ import {
   Bus,
   Check,
   Download,
+  Eye,
   MapPin,
   Megaphone,
   MessageSquare,
@@ -34,6 +35,7 @@ import {
   Button,
   Card,
   DemoNotice,
+  Drawer,
   FieldError,
   FieldLabel,
   Input,
@@ -47,6 +49,7 @@ import {
 } from '../../components/ui';
 import { DataTable } from '../../components/ui/DataTable';
 import { exportToCsv, formatDate, formatINR } from '../../lib/utils';
+import { matchesSchoolScope } from '../../lib/schoolScope';
 
 const staffSchema = z.object({
   fullName: z.string().min(2, 'Enter staff full name'),
@@ -87,20 +90,27 @@ export function OperationsModule({ route }: { route: ErpRoute }) {
  * MODULE 10: TEACHERS, STAFF, PAYROLL & TEACHER PERFORMANCE
  * ========================================================================== */
 function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance' }) {
-  const { staff, activeSchoolId, addStaff } = useErpShallow((s) => ({
+  const { staff, activeSchoolId, activeBranchId, academicSession, addStaff, updateStaff } = useErpShallow((s) => ({
     staff: s.staff,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     addStaff: s.addStaff,
+    updateStaff: s.updateStaff,
   }));
   const [modalOpen, setModalOpen] = useState(false);
+  const [profileStaffId, setProfileStaffId] = useState<string | null>(null);
+  const profileStaff = staff.find((member) => member.id === profileStaffId) || null;
 
   const list = useMemo(() => {
-    const bySchool = staff.filter((s) => s.schoolId === activeSchoolId);
+    const bySchool = staff.filter((s) =>
+      matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+    );
     if (mode === 'teachers' || mode === 'performance') {
       return bySchool.filter((s) => s.category === 'Teaching');
     }
     return bySchool;
-  }, [staff, activeSchoolId, mode]);
+  }, [staff, activeSchoolId, activeBranchId, academicSession, mode]);
 
   const form = useForm<StaffFormValues>({
     resolver: zodResolver(staffSchema),
@@ -185,7 +195,42 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
       header: 'Status',
       cell: ({ row }) => <StatusText status={row.original.status} />,
     },
+    {
+      id: 'profile',
+      header: 'Profile',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <Button variant="ghost" size="sm" onClick={() => setProfileStaffId(row.original.id)}>
+          <Eye className="w-3.5 h-3.5" />
+          <span>Profile</span>
+        </Button>
+      ),
+    },
   ];
+
+  const saveAnnualSnapshot = () => {
+    if (!profileStaff) return;
+    if (profileStaff.academicHistory?.some((record) => record.academicSession === academicSession)) {
+      toast.error(`An annual record already exists for AY ${academicSession}.`);
+      return;
+    }
+
+    updateStaff(profileStaff.id, {
+      academicHistory: [
+        ...(profileStaff.academicHistory || []),
+        {
+          academicSession,
+          designation: profileStaff.designation,
+          department: profileStaff.department,
+          attendancePercent: profileStaff.attendancePercent,
+          performanceScore: profileStaff.performanceScore,
+          monthlySalaryInr: profileStaff.monthlySalaryInr,
+          status: profileStaff.status,
+        },
+      ],
+    });
+    toast.success(`Saved ${profileStaff.fullName}'s record for AY ${academicSession}`);
+  };
 
   const totalPayroll = list.reduce((sum, s) => sum + s.monthlySalaryInr, 0);
   const avgScore = list.length
@@ -254,6 +299,96 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
         searchPlaceholder="Search by name, employee code, department, or designation…"
       />
 
+      <Drawer
+        open={Boolean(profileStaff)}
+        onClose={() => setProfileStaffId(null)}
+        title={profileStaff?.fullName || ''}
+        subtitle={
+          profileStaff
+            ? `${profileStaff.employeeCode} · ${profileStaff.designation} · ${profileStaff.department}`
+            : undefined
+        }
+      >
+        {profileStaff && (
+          <div className="space-y-5">
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Current Profile · AY {academicSession}
+              </h3>
+              <dl className="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <dt className="text-slate-500">Qualification</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900 dark:text-white">{profileStaff.qualification}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Joined</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900 dark:text-white">{formatDate(profileStaff.joiningDate)}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Attendance</dt>
+                  <dd className="mt-0.5 font-mono font-medium text-slate-900 dark:text-white">{profileStaff.attendancePercent}%</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Performance</dt>
+                  <dd className="mt-0.5 font-mono font-medium text-slate-900 dark:text-white">{profileStaff.performanceScore}%</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Monthly Salary</dt>
+                  <dd className="mt-0.5 font-mono font-medium text-slate-900 dark:text-white">{formatINR(profileStaff.monthlySalaryInr)}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Status</dt>
+                  <dd className="mt-0.5"><StatusText status={profileStaff.status} /></dd>
+                </div>
+              </dl>
+            </section>
+
+            <section className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Academic Year History</h3>
+              {profileStaff.academicHistory?.length ? (
+                <div className="space-y-2">
+                  {[...profileStaff.academicHistory]
+                    .sort((a, b) => b.academicSession.localeCompare(a.academicSession))
+                    .map((record) => (
+                      <article
+                        key={record.academicSession}
+                        className="space-y-2 rounded-md border border-slate-200 dark:border-slate-800 p-3 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold text-slate-900 dark:text-white">AY {record.academicSession}</p>
+                          <StatusText status={record.status} />
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-400">
+                          {record.designation} · {record.department}
+                        </p>
+                        <div className="grid grid-cols-3 gap-2 text-slate-500">
+                          <p>Attendance <span className="font-mono text-slate-900 dark:text-white">{record.attendancePercent}%</span></p>
+                          <p>Performance <span className="font-mono text-slate-900 dark:text-white">{record.performanceScore}%</span></p>
+                          <p>Salary <span className="font-mono text-slate-900 dark:text-white">{formatINR(record.monthlySalaryInr)}</span></p>
+                        </div>
+                      </article>
+                    ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">No previous academic-year records are available yet.</p>
+              )}
+            </section>
+
+            {mode !== 'performance' && (
+              <Button
+                variant="outline"
+                onClick={saveAnnualSnapshot}
+                disabled={profileStaff.academicHistory?.some(
+                  (record) => record.academicSession === academicSession
+                )}
+              >
+                Save AY {academicSession} Snapshot
+              </Button>
+            )}
+          </div>
+        )}
+      </Drawer>
+
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Onboard Staff / Teacher" size="lg">
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -319,9 +454,11 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
  * PRINCIPAL LEAVE APPROVALS
  * ========================================================================== */
 function LeavesApprovalView() {
-  const { leaves, activeSchoolId, updateLeaveStatus, addLeaveRequest } = useErpShallow((s) => ({
+  const { leaves, activeSchoolId, activeBranchId, academicSession, updateLeaveStatus, addLeaveRequest } = useErpShallow((s) => ({
     leaves: s.leaves,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     updateLeaveStatus: s.updateLeaveStatus,
     addLeaveRequest: s.addLeaveRequest,
   }));
@@ -334,7 +471,9 @@ function LeavesApprovalView() {
   const [toDate, setToDate] = useState(dayjs().add(3, 'day').format('YYYY-MM-DD'));
   const [reason, setReason] = useState('');
 
-  const list = leaves.filter((l) => l.schoolId === activeSchoolId);
+  const list = leaves.filter((l) =>
+    matchesSchoolScope(l, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+  );
 
   const columns: ColumnDef<LeaveRequest, unknown>[] = [
     {
@@ -500,15 +639,19 @@ function LeavesApprovalView() {
  * PARENT COMPLAINTS & GRIEVANCES
  * ========================================================================== */
 function ComplaintsView() {
-  const { complaints, activeSchoolId, updateComplaintStatus } = useErpShallow((s) => ({
+  const { complaints, activeSchoolId, activeBranchId, academicSession, updateComplaintStatus } = useErpShallow((s) => ({
     complaints: s.complaints,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     updateComplaintStatus: s.updateComplaintStatus,
   }));
   const [activeComplaint, setActiveComplaint] = useState<ParentComplaint | null>(null);
   const [note, setNote] = useState('');
 
-  const list = complaints.filter((c) => c.schoolId === activeSchoolId);
+  const list = complaints.filter((c) =>
+    matchesSchoolScope(c, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+  );
 
   const columns: ColumnDef<ParentComplaint, unknown>[] = [
     {
@@ -628,12 +771,15 @@ function ComplaintsView() {
  * MODULE 11: TRANSPORT MANAGEMENT + DEMO GPS TRACKING INTERFACE
  * ========================================================================== */
 function TransportView() {
-  const { routes, activeSchoolId, addTransportRoute } = useErpShallow((s) => ({
+  const { routes, activeSchoolId, activeBranchId, addTransportRoute } = useErpShallow((s) => ({
     routes: s.routes,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
     addTransportRoute: s.addTransportRoute,
   }));
-  const schoolRoutes = routes.filter((r) => r.schoolId === activeSchoolId);
+  const schoolRoutes = routes.filter((r) =>
+    matchesSchoolScope(r, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession: '' })
+  );
   const [selectedRouteId, setSelectedRouteId] = useState(schoolRoutes[0]?.id || '');
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -833,17 +979,25 @@ function TransportView() {
  * MODULE 12: LIBRARY MANAGEMENT
  * ========================================================================== */
 function LibraryView() {
-  const { books, students, activeSchoolId, addLibraryBook, toggleBookIssue } = useErpShallow(
+  const { books, students, activeSchoolId, activeBranchId, academicSession, addLibraryBook, toggleBookIssue } = useErpShallow(
     (s) => ({
       books: s.books,
       students: s.students,
       activeSchoolId: s.activeSchoolId,
+      activeBranchId: s.activeBranchId,
+      academicSession: s.academicSession,
       addLibraryBook: s.addLibraryBook,
       toggleBookIssue: s.toggleBookIssue,
     })
   );
-  const schoolBooks = books.filter((b) => b.schoolId === activeSchoolId);
-  const schoolStudents = students.filter((s) => s.schoolId === activeSchoolId && s.status === 'Active');
+  const schoolBooks = books.filter((b) =>
+    matchesSchoolScope(b, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession: '' })
+  );
+  const schoolStudents = students.filter(
+    (s) =>
+      matchesSchoolScope(s, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession }) &&
+      s.status === 'Active'
+  );
 
   const [addOpen, setAddOpen] = useState(false);
   const [issueBook, setIssueBook] = useState<LibraryBook | null>(null);
@@ -1051,12 +1205,15 @@ function LibraryView() {
  * MODULE 13: INVENTORY & ASSET MANAGEMENT
  * ========================================================================== */
 function InventoryView() {
-  const { inventory, activeSchoolId, addInventoryItem } = useErpShallow((s) => ({
+  const { inventory, activeSchoolId, activeBranchId, addInventoryItem } = useErpShallow((s) => ({
     inventory: s.inventory,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
     addInventoryItem: s.addInventoryItem,
   }));
-  const items = inventory.filter((i) => i.schoolId === activeSchoolId);
+  const items = inventory.filter((i) =>
+    matchesSchoolScope(i, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession: '' })
+  );
   const [modalOpen, setModalOpen] = useState(false);
 
   const [sku, setSku] = useState('INV-LAB-109');
@@ -1210,13 +1367,17 @@ function InventoryView() {
  * MODULE 14: COMMUNICATION (ANNOUNCEMENTS, CIRCULARS, SMS/WHATSAPP/EMAIL DEMO)
  * ========================================================================== */
 function CommunicationView() {
-  const { notices, user, activeSchoolId, publishNotice } = useErpShallow((s) => ({
+  const { notices, user, activeSchoolId, activeBranchId, academicSession, publishNotice } = useErpShallow((s) => ({
     notices: s.notices,
     user: s.user,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
+    academicSession: s.academicSession,
     publishNotice: s.publishNotice,
   }));
-  const schoolNotices = notices.filter((n) => n.schoolId === activeSchoolId);
+  const schoolNotices = notices.filter((n) =>
+    matchesSchoolScope(n, { schoolId: activeSchoolId, branchId: activeBranchId, academicSession })
+  );
 
   const [filter, setFilter] = useState<'ALL' | CommunicationNotice['type']>('ALL');
   const [title, setTitle] = useState('');

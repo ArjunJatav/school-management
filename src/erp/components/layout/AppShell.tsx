@@ -359,7 +359,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Collapsible Role-Based Sidebar */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-all duration-150 lg:static',
+          'fixed inset-y-0 left-0 z-50 overflow-hidden bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-all duration-150 lg:sticky lg:inset-y-auto lg:top-0 lg:bottom-auto lg:h-screen',
           sidebarCollapsed ? 'lg:w-[72px]' : 'w-64',
           mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0'
         )}
@@ -408,7 +408,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Academic Session Selector in Sidebar */}
           {!sidebarCollapsed && (
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <label
                 htmlFor="sidebar-session"
                 className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1"
@@ -435,7 +435,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Role-Specific Navigation Menus */}
           <nav
-            className="flex-1 overflow-y-auto p-3 space-y-5"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 space-y-5"
             aria-label="Role navigation sidebar"
           >
             {navGroups.map((group) => (
@@ -595,7 +595,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   value={activeBranchId}
                   onChange={(e) => setActiveBranch(e.target.value)}
                   aria-label="Select school branch"
-                  className="hidden xl:block h-9 max-w-[180px] rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200"
+                  className="h-9 max-w-[140px] sm:max-w-[180px] rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200"
                 >
                   {currentSchool.branches.map((br) => (
                     <option key={br.id} value={br.id}>

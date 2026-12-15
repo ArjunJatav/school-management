@@ -34,6 +34,7 @@ import {
   StatusText,
 } from '../../components/ui';
 import { exportToCsv, formatINR } from '../../lib/utils';
+import { matchesSchoolScope } from '../../lib/schoolScope';
 
 export function ReportsSettingsModule({ route }: { route: ErpRoute }) {
   if (route === 'settings') return <SchoolSettingsView />;
@@ -52,6 +53,7 @@ function ReportsHubView({ isPrincipal }: { isPrincipal: boolean }) {
     results,
     routes,
     activeSchoolId,
+    activeBranchId,
     academicSession,
   } = useErpShallow((s) => ({
     schools: s.schools,
@@ -61,15 +63,17 @@ function ReportsHubView({ isPrincipal }: { isPrincipal: boolean }) {
     results: s.results,
     routes: s.routes,
     activeSchoolId: s.activeSchoolId,
+    activeBranchId: s.activeBranchId,
     academicSession: s.academicSession,
   }));
 
   const school = schools.find((s) => s.id === activeSchoolId) || schools[0];
-  const schoolStudents = students.filter((s) => s.schoolId === activeSchoolId);
-  const schoolStaff = staff.filter((s) => s.schoolId === activeSchoolId);
-  const schoolTxns = transactions.filter((t) => t.schoolId === activeSchoolId);
-  const schoolResults = results.filter((r) => r.schoolId === activeSchoolId);
-  const schoolRoutes = routes.filter((r) => r.schoolId === activeSchoolId);
+  const scope = { schoolId: activeSchoolId, branchId: activeBranchId, academicSession };
+  const schoolStudents = students.filter((s) => matchesSchoolScope(s, scope));
+  const schoolStaff = staff.filter((s) => matchesSchoolScope(s, scope));
+  const schoolTxns = transactions.filter((t) => matchesSchoolScope(t, scope));
+  const schoolResults = results.filter((r) => matchesSchoolScope(r, scope));
+  const schoolRoutes = routes.filter((r) => matchesSchoolScope(r, scope));
 
   const [selectedReport, setSelectedReport] = useState<
     'students' | 'attendance' | 'academic' | 'exams' | 'collection' | 'outstanding' | 'staff' | 'transport' | 'performance'
