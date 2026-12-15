@@ -1,0 +1,6 @@
+{
+  "name": "ScholaVault",
+  "description": "Encrypted school administration and Super Admin governance platform for managing staff, students, role-based access control, analytics, and automated daily backups.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
