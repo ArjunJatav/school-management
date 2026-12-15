@@ -265,6 +265,11 @@ export interface StudentRecord extends SchoolDataScope {
   gender: 'Male' | 'Female' | 'Other';
   dob: string;
   bloodGroup: string;
+  nationality?: string;
+  motherTongue?: string;
+  admissionDate?: string;
+  fatherName?: string;
+  motherName?: string;
   className: string;
   section: string;
   stream: 'General' | 'Science (PCM)' | 'Science (PCB)' | 'Commerce' | 'Arts / Humanities' | 'Vocational';
@@ -278,12 +283,21 @@ export interface StudentRecord extends SchoolDataScope {
   guardianRelation: string;
   guardianPhone: string;
   guardianEmail: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
   address: string;
+  permanentAddress?: string;
   city: string;
   state: string;
+  postalCode?: string;
   previousSchool: string;
+  previousClass?: string;
+  transferCertificateNo?: string;
   medicalInfo: string;
+  doctorName?: string;
+  doctorPhone?: string;
   transportRouteId?: string;
+  documents?: AdmissionApplication['documents'];
   documentsVerified: boolean;
 }
 
@@ -441,9 +455,18 @@ export interface StaffMember extends SchoolDataScope {
   designation: string;
   department: string;
   qualification: string;
+  experienceYears?: number;
+  previousEmployer?: string;
+  previousDesignation?: string;
+  subjectsTaught?: string;
+  certifications?: string;
   email: string;
   phone: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  address?: string;
   joiningDate: string;
+  employmentType?: 'Full-time' | 'Part-time' | 'Contract' | 'Visiting';
   monthlySalaryInr: number;
   attendancePercent: number;
   performanceScore: number;
@@ -455,6 +478,12 @@ export interface StaffAcademicHistory {
   academicSession: string;
   designation: string;
   department: string;
+  experienceYears?: number;
+  previousEmployer?: string;
+  previousDesignation?: string;
+  subjectsTaught?: string;
+  certifications?: string;
+  employmentType?: StaffMember['employmentType'];
   attendancePercent: number;
   performanceScore: number;
   monthlySalaryInr: number;

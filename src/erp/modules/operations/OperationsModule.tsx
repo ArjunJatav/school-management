@@ -57,8 +57,20 @@ const staffSchema = z.object({
   designation: z.string().min(2, 'Enter designation'),
   department: z.string().min(2, 'Enter department'),
   qualification: z.string().min(2, 'Enter qualification'),
+  experienceYears: z.number().min(0, 'Experience cannot be negative').max(60, 'Enter a valid number of years'),
+  previousEmployer: z.string().optional(),
+  previousDesignation: z.string().optional(),
+  subjectsTaught: z.string().optional(),
+  certifications: z.string().optional(),
   email: z.string().email('Enter valid email'),
   phone: z.string().min(10, 'Enter valid phone number'),
+  emergencyContactName: z.string().optional(),
+  emergencyContactPhone: z
+    .string()
+    .refine((value) => !value || value.replace(/\D/g, '').length >= 10, 'Enter a valid phone number'),
+  address: z.string().optional(),
+  joiningDate: z.string().min(1, 'Select joining date'),
+  employmentType: z.enum(['Full-time', 'Part-time', 'Contract', 'Visiting']),
   monthlySalaryInr: z.number().min(5000, 'Enter valid monthly salary'),
 });
 
@@ -120,8 +132,18 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
       designation: 'PGT Mathematics',
       department: 'Mathematics',
       qualification: 'M.Sc, B.Ed',
+      experienceYears: 0,
+      previousEmployer: '',
+      previousDesignation: '',
+      subjectsTaught: '',
+      certifications: '',
       email: '',
       phone: '',
+      emergencyContactName: '',
+      emergencyContactPhone: '',
+      address: '',
+      joiningDate: dayjs().format('YYYY-MM-DD'),
+      employmentType: 'Full-time',
       monthlySalaryInr: 68000,
     },
   });
@@ -129,7 +151,6 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
   const onSubmit = (values: StaffFormValues) => {
     addStaff({
       schoolId: activeSchoolId,
-      joiningDate: dayjs().format('YYYY-MM-DD'),
       attendancePercent: 100,
       performanceScore: 90,
       status: 'Active',
@@ -222,6 +243,12 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
           academicSession,
           designation: profileStaff.designation,
           department: profileStaff.department,
+          experienceYears: profileStaff.experienceYears,
+          previousEmployer: profileStaff.previousEmployer,
+          previousDesignation: profileStaff.previousDesignation,
+          subjectsTaught: profileStaff.subjectsTaught,
+          certifications: profileStaff.certifications,
+          employmentType: profileStaff.employmentType,
           attendancePercent: profileStaff.attendancePercent,
           performanceScore: profileStaff.performanceScore,
           monthlySalaryInr: profileStaff.monthlySalaryInr,
@@ -325,6 +352,16 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
                   <dd className="mt-0.5 font-medium text-slate-900 dark:text-white">{formatDate(profileStaff.joiningDate)}</dd>
                 </div>
                 <div>
+                  <dt className="text-slate-500">Prior Experience</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900 dark:text-white">
+                    {profileStaff.experienceYears === undefined ? 'Not recorded' : `${profileStaff.experienceYears} years`}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-slate-500">Employment Type</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900 dark:text-white">{profileStaff.employmentType || 'Not recorded'}</dd>
+                </div>
+                <div>
                   <dt className="text-slate-500">Attendance</dt>
                   <dd className="mt-0.5 font-mono font-medium text-slate-900 dark:text-white">{profileStaff.attendancePercent}%</dd>
                 </div>
@@ -341,6 +378,22 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
                   <dd className="mt-0.5"><StatusText status={profileStaff.status} /></dd>
                 </div>
               </dl>
+              {(profileStaff.previousEmployer || profileStaff.subjectsTaught || profileStaff.certifications) && (
+                <div className="space-y-2 text-xs">
+                  {profileStaff.previousEmployer && (
+                    <p className="text-slate-600 dark:text-slate-400">
+                      <strong>Previous school:</strong> {profileStaff.previousEmployer}
+                      {profileStaff.previousDesignation ? ` · ${profileStaff.previousDesignation}` : ''}
+                    </p>
+                  )}
+                  {profileStaff.subjectsTaught && (
+                    <p className="text-slate-600 dark:text-slate-400"><strong>Subjects:</strong> {profileStaff.subjectsTaught}</p>
+                  )}
+                  {profileStaff.certifications && (
+                    <p className="text-slate-600 dark:text-slate-400"><strong>Certifications:</strong> {profileStaff.certifications}</p>
+                  )}
+                </div>
+              )}
             </section>
 
             <section className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
@@ -361,6 +414,12 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
                         <p className="text-slate-600 dark:text-slate-400">
                           {record.designation} · {record.department}
                         </p>
+                        {record.experienceYears !== undefined && (
+                          <p className="text-slate-600 dark:text-slate-400">
+                            {record.experienceYears} years prior experience
+                            {record.previousEmployer ? ` · ${record.previousEmployer}` : ''}
+                          </p>
+                        )}
                         <div className="grid grid-cols-3 gap-2 text-slate-500">
                           <p>Attendance <span className="font-mono text-slate-900 dark:text-white">{record.attendancePercent}%</span></p>
                           <p>Performance <span className="font-mono text-slate-900 dark:text-white">{record.performanceScore}%</span></p>
@@ -390,54 +449,114 @@ function StaffDirectoryView({ mode }: { mode: 'teachers' | 'all' | 'performance'
       </Drawer>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Onboard Staff / Teacher" size="lg">
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <FieldLabel required>Full Name</FieldLabel>
-              <Input {...form.register('fullName')} placeholder="e.g. Ananya Deshpande" />
-              <FieldError message={form.formState.errors.fullName?.message} />
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Role & Employment Details</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <FieldLabel required>Full Name</FieldLabel>
+                <Input {...form.register('fullName')} placeholder="e.g. Ananya Deshpande" />
+                <FieldError message={form.formState.errors.fullName?.message} />
+              </div>
+              <div>
+                <FieldLabel required>Staff Category</FieldLabel>
+                <Select {...form.register('category')}>
+                  <option value="Teaching">Teaching</option>
+                  <option value="Non-Teaching">Non-Teaching</option>
+                </Select>
+              </div>
+              <div>
+                <FieldLabel required>Designation</FieldLabel>
+                <Input {...form.register('designation')} placeholder="e.g. TGT Science" />
+                <FieldError message={form.formState.errors.designation?.message} />
+              </div>
+              <div>
+                <FieldLabel required>Department</FieldLabel>
+                <Input {...form.register('department')} placeholder="e.g. Physics & Chemistry" />
+                <FieldError message={form.formState.errors.department?.message} />
+              </div>
+              <div>
+                <FieldLabel required>Date of Joining</FieldLabel>
+                <Input type="date" {...form.register('joiningDate')} />
+                <FieldError message={form.formState.errors.joiningDate?.message} />
+              </div>
+              <div>
+                <FieldLabel required>Employment Type</FieldLabel>
+                <Select {...form.register('employmentType')}>
+                  <option value="Full-time">Full-time</option>
+                  <option value="Part-time">Part-time</option>
+                  <option value="Contract">Contract</option>
+                  <option value="Visiting">Visiting</option>
+                </Select>
+              </div>
             </div>
-            <div>
-              <FieldLabel required>Staff Category</FieldLabel>
-              <Select {...form.register('category')}>
-                <option value="Teaching">Teaching</option>
-                <option value="Non-Teaching">Non-Teaching</option>
-              </Select>
+          </section>
+
+          <section className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Qualifications & Teaching Experience</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <FieldLabel required>Highest Qualification</FieldLabel>
+                <Input {...form.register('qualification')} placeholder="e.g. M.Sc Mathematics, B.Ed" />
+                <FieldError message={form.formState.errors.qualification?.message} />
+              </div>
+              <div>
+                <FieldLabel required>Prior Experience (years)</FieldLabel>
+                <Input type="number" min={0} max={60} {...form.register('experienceYears', { valueAsNumber: true })} />
+                <FieldError message={form.formState.errors.experienceYears?.message} />
+              </div>
+              <div>
+                <FieldLabel>Previous School / Employer</FieldLabel>
+                <Input {...form.register('previousEmployer')} />
+              </div>
+              <div>
+                <FieldLabel>Previous Designation</FieldLabel>
+                <Input {...form.register('previousDesignation')} />
+              </div>
+              <div>
+                <FieldLabel>Subjects / Areas Taught</FieldLabel>
+                <Textarea rows={2} {...form.register('subjectsTaught')} placeholder="e.g. Mathematics, Algebra, Statistics" />
+              </div>
+              <div>
+                <FieldLabel>Certifications & Professional Training</FieldLabel>
+                <Textarea rows={2} {...form.register('certifications')} placeholder="e.g. B.Ed, CTET, first-aid training" />
+              </div>
             </div>
-            <div>
-              <FieldLabel required>Designation</FieldLabel>
-              <Input {...form.register('designation')} placeholder="e.g. TGT Science" />
-              <FieldError message={form.formState.errors.designation?.message} />
+          </section>
+
+          <section className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Contacts & Compensation</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <FieldLabel required>Work Email</FieldLabel>
+                <Input type="email" {...form.register('email')} placeholder="faculty@school.edu.in" />
+                <FieldError message={form.formState.errors.email?.message} />
+              </div>
+              <div>
+                <FieldLabel required>Phone</FieldLabel>
+                <Input type="tel" {...form.register('phone')} placeholder="+91 98112 33445" />
+                <FieldError message={form.formState.errors.phone?.message} />
+              </div>
+              <div>
+                <FieldLabel>Emergency Contact Name</FieldLabel>
+                <Input {...form.register('emergencyContactName')} />
+              </div>
+              <div>
+                <FieldLabel>Emergency Contact Phone</FieldLabel>
+                <Input type="tel" {...form.register('emergencyContactPhone')} />
+                <FieldError message={form.formState.errors.emergencyContactPhone?.message} />
+              </div>
+              <div>
+                <FieldLabel required>Monthly Salary (INR)</FieldLabel>
+                <Input type="number" min={5000} {...form.register('monthlySalaryInr', { valueAsNumber: true })} />
+                <FieldError message={form.formState.errors.monthlySalaryInr?.message} />
+              </div>
+              <div className="sm:col-span-2">
+                <FieldLabel>Address</FieldLabel>
+                <Textarea rows={2} {...form.register('address')} />
+              </div>
             </div>
-            <div>
-              <FieldLabel required>Department</FieldLabel>
-              <Input {...form.register('department')} placeholder="e.g. Physics & Chemistry" />
-              <FieldError message={form.formState.errors.department?.message} />
-            </div>
-            <div>
-              <FieldLabel required>Qualification</FieldLabel>
-              <Input {...form.register('qualification')} placeholder="e.g. M.Sc, B.Ed" />
-              <FieldError message={form.formState.errors.qualification?.message} />
-            </div>
-            <div>
-              <FieldLabel required>Monthly Salary (INR)</FieldLabel>
-              <Input
-                type="number"
-                {...form.register('monthlySalaryInr', { valueAsNumber: true })}
-              />
-              <FieldError message={form.formState.errors.monthlySalaryInr?.message} />
-            </div>
-            <div>
-              <FieldLabel required>Email</FieldLabel>
-              <Input type="email" {...form.register('email')} placeholder="faculty@school.edu.in" />
-              <FieldError message={form.formState.errors.email?.message} />
-            </div>
-            <div>
-              <FieldLabel required>Phone</FieldLabel>
-              <Input {...form.register('phone')} placeholder="+91 98112 33445" />
-              <FieldError message={form.formState.errors.phone?.message} />
-            </div>
-          </div>
+          </section>
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <Button variant="outline" onClick={() => setModalOpen(false)}>
               Cancel

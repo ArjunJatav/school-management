@@ -75,6 +75,13 @@ const STREAMS: StudentRecord['stream'][] = [
   'Vocational',
 ];
 
+const STUDENT_DOCUMENTS: { key: keyof AdmissionApplication['documents']; label: string }[] = [
+  { key: 'birthCertificate', label: 'Birth certificate' },
+  { key: 'transferCertificate', label: 'Transfer certificate' },
+  { key: 'aadhaarCopy', label: 'Aadhaar copy received' },
+  { key: 'previousMarksheet', label: 'Previous class marksheet' },
+];
+
 const admissionSchema = z.object({
   studentName: z.string().min(2, 'Enter student full name'),
   applyingClass: z.string().min(1, 'Select applying class'),
@@ -88,12 +95,19 @@ const admissionSchema = z.object({
 
 type AdmissionFormValues = z.infer<typeof admissionSchema>;
 
+const optionalPhoneSchema = z
+  .string()
+  .refine((value) => !value || value.replace(/\D/g, '').length >= 10, 'Enter a valid phone number');
+
 const studentSchema = z.object({
   fullName: z.string().min(2, 'Enter student full name'),
   rollNo: z.string().min(1, 'Enter roll number'),
   gender: z.enum(['Male', 'Female', 'Other']),
   dob: z.string().min(4, 'Enter date of birth'),
   bloodGroup: z.string().min(1, 'Select blood group'),
+  nationality: z.string().optional(),
+  motherTongue: z.string().optional(),
+  admissionDate: z.string().optional(),
   className: z.string().min(1, 'Select class'),
   section: z.string().min(1, 'Select section'),
   stream: z.enum([
@@ -104,18 +118,121 @@ const studentSchema = z.object({
     'Arts / Humanities',
     'Vocational',
   ]),
+  previousClass: z.string().optional(),
+  transferCertificateNo: z.string().optional(),
+  fatherName: z.string().optional(),
+  motherName: z.string().optional(),
   guardianName: z.string().min(2, 'Enter guardian name'),
   guardianRelation: z.string().min(2, 'Enter relationship'),
   guardianPhone: z.string().min(10, 'Enter valid phone number'),
   guardianEmail: z.string().email('Enter valid email'),
+  emergencyContactName: z.string().optional(),
+  emergencyContactPhone: optionalPhoneSchema,
   address: z.string().min(4, 'Enter residential address'),
+  permanentAddress: z.string().optional(),
   city: z.string().min(2, 'Enter city'),
   state: z.string().min(2, 'Enter state'),
+  postalCode: z.string().regex(/^\d{6}$|^$/, 'Enter a valid 6-digit PIN code'),
   previousSchool: z.string().min(2, 'Enter previous school'),
   medicalInfo: z.string().min(2, 'Enter medical / emergency notes'),
+  doctorName: z.string().optional(),
+  doctorPhone: optionalPhoneSchema,
+  transportRouteId: z.string().optional(),
+  documents: z.object({
+    birthCertificate: z.boolean(),
+    transferCertificate: z.boolean(),
+    aadhaarCopy: z.boolean(),
+    previousMarksheet: z.boolean(),
+  }),
 });
 
 type StudentFormValues = z.infer<typeof studentSchema>;
+
+function emptyStudentFormValues(city: string, state: string, rollNo = ''): StudentFormValues {
+  return {
+    fullName: '',
+    rollNo,
+    gender: 'Female',
+    dob: '',
+    bloodGroup: 'O+',
+    nationality: 'Indian',
+    motherTongue: '',
+    admissionDate: dayjs().format('YYYY-MM-DD'),
+    className: 'Class 1',
+    section: 'A',
+    stream: 'General',
+    previousClass: '',
+    transferCertificateNo: '',
+    fatherName: '',
+    motherName: '',
+    guardianName: '',
+    guardianRelation: 'Father',
+    guardianPhone: '',
+    guardianEmail: '',
+    emergencyContactName: '',
+    emergencyContactPhone: '',
+    address: '',
+    permanentAddress: '',
+    city,
+    state,
+    postalCode: '',
+    previousSchool: 'N/A',
+    medicalInfo: 'No known allergies',
+    doctorName: '',
+    doctorPhone: '',
+    transportRouteId: '',
+    documents: {
+      birthCertificate: false,
+      transferCertificate: false,
+      aadhaarCopy: false,
+      previousMarksheet: false,
+    },
+  };
+}
+
+function studentToFormValues(student: StudentRecord): StudentFormValues {
+  const documentStatus = student.documents || {
+    birthCertificate: student.documentsVerified,
+    transferCertificate: student.documentsVerified,
+    aadhaarCopy: student.documentsVerified,
+    previousMarksheet: student.documentsVerified,
+  };
+
+  return {
+    fullName: student.fullName,
+    rollNo: student.rollNo,
+    gender: student.gender,
+    dob: student.dob,
+    bloodGroup: student.bloodGroup,
+    nationality: student.nationality || 'Indian',
+    motherTongue: student.motherTongue || '',
+    admissionDate: student.admissionDate || '',
+    className: student.className,
+    section: student.section,
+    stream: student.stream,
+    previousClass: student.previousClass || '',
+    transferCertificateNo: student.transferCertificateNo || '',
+    fatherName: student.fatherName || '',
+    motherName: student.motherName || '',
+    guardianName: student.guardianName,
+    guardianRelation: student.guardianRelation,
+    guardianPhone: student.guardianPhone,
+    guardianEmail: student.guardianEmail,
+    emergencyContactName: student.emergencyContactName || '',
+    emergencyContactPhone: student.emergencyContactPhone || '',
+    address: student.address,
+    permanentAddress: student.permanentAddress || '',
+    city: student.city,
+    state: student.state,
+    postalCode: student.postalCode || '',
+    previousSchool: student.previousSchool,
+    medicalInfo: student.medicalInfo,
+    doctorName: student.doctorName || '',
+    doctorPhone: student.doctorPhone || '',
+    transportRouteId: student.transportRouteId || '',
+    documents: documentStatus,
+  };
+}
 
 export function StudentsAdmissionsModule({ route }: { route: ErpRoute }) {
   if (route === 'school-profile') return <SchoolProfileView />;
@@ -969,6 +1086,7 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
     user,
     students,
     schools,
+    routes,
     attendance,
     results,
     transactions,
@@ -983,6 +1101,7 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
     user: s.user,
     students: s.students,
     schools: s.schools,
+    routes: s.routes,
     attendance: s.attendance,
     results: s.results,
     transactions: s.transactions,
@@ -996,6 +1115,9 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
   }));
 
   const school = schools.find((s) => s.id === activeSchoolId) || schools[0];
+  const schoolRoutes = routes.filter((route) =>
+    matchesSchoolScope(route, { schoolId: activeSchoolId, branchId: activeBranchId })
+  );
   const [classFilter, setClassFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | StudentRecord['status']>('ALL');
   const [drawerStudent, setDrawerStudent] = useState<StudentRecord | null>(null);
@@ -1037,78 +1159,30 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
 
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentSchema),
-    defaultValues: {
-      fullName: '',
-      rollNo: '',
-      gender: 'Female',
-      dob: '2012-08-14',
-      bloodGroup: 'O+',
-      className: 'Class 10',
-      section: 'A',
-      stream: 'General',
-      guardianName: '',
-      guardianRelation: 'Father',
-      guardianPhone: '',
-      guardianEmail: '',
-      address: '',
-      city: school.city,
-      state: school.state,
-      previousSchool: 'N/A',
-      medicalInfo: 'No known allergies',
-    },
+    defaultValues: emptyStudentFormValues(school.city, school.state),
   });
 
   const openAddModal = () => {
     setEditingStudent(null);
-    form.reset({
-      fullName: '',
-      rollNo: `R-${Math.floor(100 + Math.random() * 899)}`,
-      gender: 'Female',
-      dob: '2012-08-14',
-      bloodGroup: 'O+',
-      className: 'Class 10',
-      section: 'A',
-      stream: 'General',
-      guardianName: '',
-      guardianRelation: 'Father',
-      guardianPhone: '',
-      guardianEmail: '',
-      address: '',
-      city: school.city,
-      state: school.state,
-      previousSchool: 'N/A',
-      medicalInfo: 'No known allergies',
-    });
+    form.reset(emptyStudentFormValues(school.city, school.state, `R-${Math.floor(100 + Math.random() * 899)}`));
     setFormOpen(true);
   };
 
   const openEditModal = (st: StudentRecord) => {
     setEditingStudent(st);
-    form.reset({
-      fullName: st.fullName,
-      rollNo: st.rollNo,
-      gender: st.gender,
-      dob: st.dob,
-      bloodGroup: st.bloodGroup,
-      className: st.className,
-      section: st.section,
-      stream: st.stream,
-      guardianName: st.guardianName,
-      guardianRelation: st.guardianRelation,
-      guardianPhone: st.guardianPhone,
-      guardianEmail: st.guardianEmail,
-      address: st.address,
-      city: st.city,
-      state: st.state,
-      previousSchool: st.previousSchool,
-      medicalInfo: st.medicalInfo,
-    });
+    form.reset(studentToFormValues(st));
     setFormOpen(true);
   };
 
   const onSubmit = (values: StudentFormValues) => {
+    const studentValues = {
+      ...values,
+      admissionDate: values.admissionDate || undefined,
+      transportRouteId: values.transportRouteId || undefined,
+      documentsVerified: Object.values(values.documents).every(Boolean),
+    };
     if (editingStudent) {
-      updateStudent(editingStudent.id, values);
+      updateStudent(editingStudent.id, studentValues);
       toast.success(`Updated profile for ${values.fullName}`);
     } else {
       addStudent({
@@ -1119,8 +1193,7 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
         attendancePercent: 100,
         overallPercent: 0,
         feeBalanceInr: 0,
-        documentsVerified: true,
-        ...values,
+        ...studentValues,
       });
       toast.success(`${values.fullName} enrolled in ${values.className}-${values.section}`);
     }
@@ -1506,16 +1579,37 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
                     <dt className="text-slate-500">Gender &amp; Blood Group</dt>
                     <dd className="font-medium text-slate-900 dark:text-white mt-0.5">{liveDrawer.gender} · {liveDrawer.bloodGroup}</dd>
                   </div>
+                  <div>
+                    <dt className="text-slate-500">Nationality &amp; Mother Tongue</dt>
+                    <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                      {liveDrawer.nationality || '—'} · {liveDrawer.motherTongue || '—'}
+                    </dd>
+                  </div>
                   <div className="col-span-2">
                     <dt className="text-slate-500">Residential Address</dt>
                     <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
                       {liveDrawer.address}, {liveDrawer.city}, {liveDrawer.state}
+                      {liveDrawer.postalCode ? ` ${liveDrawer.postalCode}` : ''}
                     </dd>
                   </div>
+                  {liveDrawer.permanentAddress && (
+                    <div className="col-span-2">
+                      <dt className="text-slate-500">Permanent Address</dt>
+                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5">{liveDrawer.permanentAddress}</dd>
+                    </div>
+                  )}
                   <div className="col-span-2">
                     <dt className="text-slate-500">Medical &amp; Emergency Notes</dt>
                     <dd className="font-medium text-slate-900 dark:text-white mt-0.5">{liveDrawer.medicalInfo}</dd>
                   </div>
+                  {(liveDrawer.doctorName || liveDrawer.doctorPhone) && (
+                    <div className="col-span-2">
+                      <dt className="text-slate-500">Doctor / Clinic</dt>
+                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                        {[liveDrawer.doctorName, liveDrawer.doctorPhone].filter(Boolean).join(' · ')}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               )}
 
@@ -1537,6 +1631,26 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
                     <dt className="text-slate-500">Email</dt>
                     <dd className="font-medium text-slate-900 dark:text-white mt-0.5 truncate">{liveDrawer.guardianEmail}</dd>
                   </div>
+                  {liveDrawer.fatherName && (
+                    <div>
+                      <dt className="text-slate-500">Father / Parent 1</dt>
+                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5">{liveDrawer.fatherName}</dd>
+                    </div>
+                  )}
+                  {liveDrawer.motherName && (
+                    <div>
+                      <dt className="text-slate-500">Mother / Parent 2</dt>
+                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5">{liveDrawer.motherName}</dd>
+                    </div>
+                  )}
+                  {(liveDrawer.emergencyContactName || liveDrawer.emergencyContactPhone) && (
+                    <div className="col-span-2">
+                      <dt className="text-slate-500">Emergency Contact</dt>
+                      <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                        {[liveDrawer.emergencyContactName, liveDrawer.emergencyContactPhone].filter(Boolean).join(' · ')}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               )}
 
@@ -1550,6 +1664,24 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
                     <dt className="text-slate-500">Admission Number</dt>
                     <dd className="font-mono font-medium text-slate-900 dark:text-white mt-0.5">{liveDrawer.admissionNo}</dd>
                   </div>
+                  <div>
+                    <dt className="text-slate-500">Admission Date</dt>
+                    <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                      {liveDrawer.admissionDate ? formatDate(liveDrawer.admissionDate) : '—'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Previous School / Class</dt>
+                    <dd className="font-medium text-slate-900 dark:text-white mt-0.5">
+                      {liveDrawer.previousSchool}{liveDrawer.previousClass ? ` · ${liveDrawer.previousClass}` : ''}
+                    </dd>
+                  </div>
+                  {liveDrawer.transferCertificateNo && (
+                    <div>
+                      <dt className="text-slate-500">Transfer Certificate No.</dt>
+                      <dd className="font-mono font-medium text-slate-900 dark:text-white mt-0.5">{liveDrawer.transferCertificateNo}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt className="text-slate-500">Class / Section</dt>
                     <dd className="font-medium text-slate-900 dark:text-white mt-0.5">{liveDrawer.className} — Section {liveDrawer.section}</dd>
@@ -1636,17 +1768,15 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
 
               {profileTab === 'documents' && (
                 <div className="space-y-2 text-xs">
-                  {[
-                    'Municipal Birth Certificate',
-                    'Aadhaar KYC Verification Copy',
-                    'Transfer Certificate (TC) / SLC',
-                    'Previous Class Report Card',
-                  ].map((doc) => (
-                    <div key={doc} className="p-2.5 rounded-md border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                      <span className="text-slate-800 dark:text-slate-200">{doc}</span>
-                      <StatusText status={liveDrawer.documentsVerified ? 'Verified' : 'Pending'} />
+                  {STUDENT_DOCUMENTS.map((document) => {
+                    const received = liveDrawer.documents?.[document.key] ?? liveDrawer.documentsVerified;
+                    return (
+                    <div key={document.key} className="p-2.5 rounded-md border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="text-slate-800 dark:text-slate-200">{document.label}</span>
+                      <StatusText status={received ? 'Verified' : 'Pending'} />
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
@@ -1839,10 +1969,12 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
         open={formOpen}
         onClose={() => setFormOpen(false)}
         title={editingStudent ? `Edit Student — ${editingStudent.fullName}` : 'Enroll New Student'}
-        description="Complete personal, academic, guardian, and medical details"
+        description="Student profile, enrollment, family, health, transport and document checklist"
         size="xl"
       >
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Core Student & Primary Guardian Details</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <FieldLabel required>Full Name</FieldLabel>
@@ -1929,26 +2061,127 @@ function StudentsDirectoryView({ isPrincipalView }: { isPrincipalView: boolean }
             </div>
             <div className="sm:col-span-2">
               <FieldLabel required>Address</FieldLabel>
-              <Input {...form.register('address')} />
+              <Textarea rows={2} {...form.register('address')} />
               <FieldError message={form.formState.errors.address?.message} />
             </div>
             <div>
               <FieldLabel required>City</FieldLabel>
               <Input {...form.register('city')} />
+              <FieldError message={form.formState.errors.city?.message} />
             </div>
             <div>
               <FieldLabel required>State</FieldLabel>
               <Input {...form.register('state')} />
+              <FieldError message={form.formState.errors.state?.message} />
             </div>
             <div>
               <FieldLabel required>Previous School</FieldLabel>
               <Input {...form.register('previousSchool')} />
+              <FieldError message={form.formState.errors.previousSchool?.message} />
             </div>
             <div className="sm:col-span-3">
               <FieldLabel required>Medical / Emergency Information</FieldLabel>
-              <Input {...form.register('medicalInfo')} />
+              <Textarea rows={2} {...form.register('medicalInfo')} />
+              <FieldError message={form.formState.errors.medicalInfo?.message} />
             </div>
           </div>
+          </section>
+
+          <section className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Additional Student & Admission Details</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <FieldLabel>Admission Date</FieldLabel>
+                <Input type="date" {...form.register('admissionDate')} />
+              </div>
+              <div>
+                <FieldLabel>Nationality</FieldLabel>
+                <Input {...form.register('nationality')} />
+              </div>
+              <div>
+                <FieldLabel>Mother Tongue</FieldLabel>
+                <Input {...form.register('motherTongue')} placeholder="e.g. Hindi" />
+              </div>
+              <div>
+                <FieldLabel>Previous Class</FieldLabel>
+                <Input {...form.register('previousClass')} placeholder="e.g. Class 5" />
+              </div>
+              <div>
+                <FieldLabel>Transfer Certificate Number</FieldLabel>
+                <Input {...form.register('transferCertificateNo')} />
+              </div>
+              <div>
+                <FieldLabel>School Transport Route</FieldLabel>
+                <Select {...form.register('transportRouteId')}>
+                  <option value="">Self / Parent Drop</option>
+                  {schoolRoutes.map((route) => (
+                    <option key={route.id} value={route.id}>
+                      {route.routeCode} · {route.routeName}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Family & Emergency Contacts</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <FieldLabel>Father / Parent 1 Name</FieldLabel>
+                <Input {...form.register('fatherName')} />
+              </div>
+              <div>
+                <FieldLabel>Mother / Parent 2 Name</FieldLabel>
+                <Input {...form.register('motherName')} />
+              </div>
+              <div>
+                <FieldLabel>Emergency Contact Name</FieldLabel>
+                <Input {...form.register('emergencyContactName')} />
+              </div>
+              <div>
+                <FieldLabel>Emergency Contact Phone</FieldLabel>
+                <Input type="tel" {...form.register('emergencyContactPhone')} />
+                <FieldError message={form.formState.errors.emergencyContactPhone?.message} />
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Address, Medical & Documents</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <FieldLabel>Permanent Address (if different)</FieldLabel>
+                <Textarea rows={2} {...form.register('permanentAddress')} />
+              </div>
+              <div>
+                <FieldLabel>Postal PIN Code</FieldLabel>
+                <Input inputMode="numeric" maxLength={6} {...form.register('postalCode')} />
+                <FieldError message={form.formState.errors.postalCode?.message} />
+              </div>
+              <div>
+                <FieldLabel>Doctor / Clinic Name</FieldLabel>
+                <Input {...form.register('doctorName')} />
+              </div>
+              <div>
+                <FieldLabel>Doctor Contact Number</FieldLabel>
+                <Input type="tel" {...form.register('doctorPhone')} />
+                <FieldError message={form.formState.errors.doctorPhone?.message} />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {STUDENT_DOCUMENTS.map((document) => (
+                <label key={document.key} className="flex items-center gap-2 rounded-md border border-slate-200 dark:border-slate-800 p-3 text-xs text-slate-700 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    className="rounded border-slate-300"
+                    {...form.register(`documents.${document.key}`)}
+                  />
+                  <span>{document.label}</span>
+                </label>
+              ))}
+            </div>
+          </section>
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <Button variant="outline" onClick={() => setFormOpen(false)}>
               Cancel
