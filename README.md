@@ -73,7 +73,17 @@ npm run build
 
 ---
 
-## 5. Backend API Integration Guide
+## 5. Vercel Demo Deployment
+
+1. Import `ArjunJatav/school-management` as a new Vercel project.
+2. Keep the Vite framework preset and the configured build command/output directory (`npm run build` / `dist`).
+3. Deploy and share the generated URL.
+
+The demo does not require environment variables. Login, OTP, and role selection are simulated in the frontend. Changes are saved in each visitor's browser storage, so users do not share data across browsers or devices. This deployment is for testing the UI only; do not enter real student or staff data.
+
+---
+
+## 6. Backend API Integration Guide
 
 All domain data operations are routed through async service abstractions in `src/erp/services/erpService.ts` so UI modules never import raw mock arrays directly. To connect a live backend (e.g., NestJS, Express, or Next.js API routes + PostgreSQL/Prisma):
 
