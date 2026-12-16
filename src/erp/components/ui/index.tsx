@@ -80,7 +80,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg',
+        'glass-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg',
         className
       )}
     >
@@ -229,7 +229,7 @@ export function StatCard({
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'text-left w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 transition-colors',
+        'glass-panel text-left w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 transition-colors',
         onClick && 'hover:border-[#4F46E5]/50 cursor-pointer'
       )}
     >
@@ -334,22 +334,22 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/50 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
-      onMouseDown={(e) => {
+      onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         className={cn(
-          'w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-h-[90vh] flex flex-col overflow-hidden',
+          'glass-panel glass-frosted w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-h-[calc(100dvh-1rem)] sm:max-h-[90vh] min-h-0 flex flex-col overflow-hidden',
           maxWidth
         )}
       >
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4 shrink-0">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
           <div>
             <h3
               id={titleId}
@@ -367,12 +367,14 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30"
+            className="h-10 w-10 -mr-2 -mt-2 shrink-0 inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="min-w-0 min-h-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain p-4 sm:p-6">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -398,16 +400,16 @@ export function Drawer({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-950/40"
+      className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-slate-950/40"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={subtitle ? subtitleId : undefined}
-      onMouseDown={(e) => {
+      onPointerDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg bg-white dark:bg-slate-900 h-full border-l border-slate-200 dark:border-slate-800 flex flex-col">
+      <div className="glass-panel glass-frosted w-full max-w-lg bg-white dark:bg-slate-900 h-[100dvh] max-h-[100dvh] sm:h-full sm:max-h-full border-l border-slate-200 dark:border-slate-800 flex flex-col">
         <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4 shrink-0">
           <div className="min-w-0">
             <h3
@@ -426,7 +428,7 @@ export function Drawer({
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30"
+            className="h-10 w-10 -mr-2 -mt-2 shrink-0 inline-flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/30"
           >
             <X className="w-5 h-5" />
           </button>

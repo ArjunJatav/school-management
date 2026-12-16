@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BarChart3,
@@ -200,6 +200,38 @@ export const ROLE_NAV_GROUPS: Record<UserRole, NavGroup[]> = {
   ],
 };
 
+const ROLE_SWITCH_OPTIONS: {
+  role: UserRole;
+  label: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    role: 'SUPER_ADMIN',
+    label: 'Super Admin',
+    description: 'Platform-wide administration',
+    icon: ShieldCheck,
+  },
+  {
+    role: 'SCHOOL_ADMIN',
+    label: 'School Admin',
+    description: 'Manage a school workspace',
+    icon: Building2,
+  },
+  {
+    role: 'PRINCIPAL',
+    label: 'Principal',
+    description: 'Academic leadership',
+    icon: GraduationCap,
+  },
+  {
+    role: 'ACCOUNTANT',
+    label: 'Accountant',
+    description: 'School finance operations',
+    icon: Wallet,
+  },
+];
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     user,
@@ -257,6 +289,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const notificationRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   // Global Cmd/Ctrl + K command search shortcut
   useEffect(() => {
@@ -269,6 +303,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (!notifOpen && !profileOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (notifOpen && !notificationRef.current?.contains(target)) setNotifOpen(false);
+      if (profileOpen && !profileRef.current?.contains(target)) setProfileOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNotifOpen(false);
+        setProfileOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notifOpen, profileOpen]);
 
   const navGroups = useMemo(() => {
     if (!user) return [];
@@ -347,7 +405,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100">
+    <div className="glass-ui glass-app-background min-h-screen flex text-[#0F172A] dark:text-slate-100">
       {/* Mobile Overlay */}
       {mobileOpen && (
         <div
@@ -359,7 +417,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Collapsible Role-Based Sidebar */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 overflow-hidden bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-all duration-150 lg:sticky lg:inset-y-auto lg:top-0 lg:bottom-auto lg:h-screen',
+          'glass-panel glass-frosted fixed inset-y-0 left-0 z-50 overflow-hidden bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-all duration-150 lg:sticky lg:inset-y-auto lg:top-0 lg:bottom-auto lg:h-screen',
           sidebarCollapsed ? 'lg:w-[72px]' : 'w-64',
           mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0'
         )}
@@ -531,7 +589,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top Navigation Bar */}
-        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 sticky top-0 z-30">
+        <header className="glass-panel glass-frosted h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 sticky top-0 z-30">
           {/* Left: Mobile Trigger + Breadcrumb */}
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -638,7 +696,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
 
             {/* Notification Center */}
-            <div className="relative">
+            <div className="relative" ref={notificationRef}>
               <Button
                 variant="outline"
                 size="icon"
@@ -647,6 +705,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setProfileOpen(false);
                 }}
                 aria-label="Notifications"
+                aria-expanded={notifOpen}
+                aria-haspopup="dialog"
               >
                 <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
@@ -660,7 +720,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg z-50 overflow-hidden">
+                <div className="glass-popover absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-5rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg z-50 overflow-x-hidden overflow-y-auto">
                   <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                     <span className="text-xs font-semibold text-slate-900 dark:text-white">
                       Notification Center
@@ -704,13 +764,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
 
             {/* User Profile & Role Switcher Dropdown */}
-            <div className="relative">
+            <div className="relative" ref={profileRef}>
               <button
                 type="button"
                 onClick={() => {
                   setProfileOpen((v) => !v);
                   setNotifOpen(false);
                 }}
+                aria-expanded={profileOpen}
+                aria-haspopup="menu"
                 className="h-9 px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 inline-flex items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
               >
                 <span className="w-6 h-6 rounded-full bg-[#4F46E5] text-white text-[10px] font-semibold flex items-center justify-center">
@@ -720,51 +782,92 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     .join('')
                     .slice(0, 2)}
                 </span>
-                <span className="hidden sm:inline">{user.role.replace('_', ' ')}</span>
+                <span className="hidden sm:inline">
+                  {ROLE_SWITCH_OPTIONS.find((option) => option.role === user.role)?.label}
+                </span>
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg z-50 overflow-hidden">
-                  <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                      {user.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500 font-mono truncate">{user.email}</p>
+                <div
+                  role="menu"
+                  aria-label="Profile and demo role switcher"
+                  className="glass-panel glass-popover absolute right-0 mt-3 w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-5rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl z-50 overflow-x-hidden overflow-y-auto p-2"
+                >
+                  <div className="flex items-center gap-3 rounded-xl bg-white/40 dark:bg-slate-950/30 px-3 py-3">
+                    <span className="h-11 w-11 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white text-sm font-semibold flex items-center justify-center shadow-inner">
+                      {user.name
+                        .split(' ')
+                        .map((namePart) => namePart[0])
+                        .join('')
+                        .slice(0, 2)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                        {user.name}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                        {user.email}
+                      </p>
+                    </div>
                   </div>
-                  <div className="p-2 border-b border-slate-200 dark:border-slate-800">
-                    <p className="px-2 py-1 text-[11px] font-medium text-slate-400">
-                      Quick Switch Role (Demo)
+
+                  <div className="px-2 pb-2 pt-3">
+                    <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                      Switch demo role
                     </p>
-                    {(['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL', 'ACCOUNTANT'] as UserRole[]).map(
-                      (r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => {
-                            loginAsRole(r, activeSchoolId);
-                            setProfileOpen(false);
-                            toast.success(`Switched workspace to ${r.replace('_', ' ')}`);
-                          }}
-                          className={cn(
-                            'w-full text-left px-2.5 py-1.5 rounded text-xs transition-colors cursor-pointer',
-                            user.role === r
-                              ? 'bg-[#4F46E5]/10 text-[#4F46E5] font-semibold'
-                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                          )}
-                        >
-                          {r.replace('_', ' ')}
-                        </button>
-                      )
-                    )}
+                    <div className="space-y-1">
+                      {ROLE_SWITCH_OPTIONS.map(({ role, label, description, icon: Icon }) => {
+                        const active = user.role === role;
+                        return (
+                          <button
+                            key={role}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={active}
+                            onClick={() => {
+                              loginAsRole(role, activeSchoolId);
+                              setProfileOpen(false);
+                              toast.success(`Switched workspace to ${label}`);
+                            }}
+                            className={cn(
+                              'group flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]/40',
+                              active
+                                ? 'bg-indigo-500/10 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-200'
+                                : 'text-slate-700 hover:bg-white/50 dark:text-slate-300 dark:hover:bg-slate-800/60'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors',
+                                active
+                                  ? 'border-indigo-300/70 bg-indigo-500/10 text-indigo-600 dark:border-indigo-300/20 dark:text-indigo-300'
+                                  : 'border-slate-200/70 bg-white/40 text-slate-500 group-hover:text-slate-700 dark:border-slate-700/70 dark:bg-slate-900/40 dark:text-slate-400 dark:group-hover:text-slate-200'
+                              )}
+                            >
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-xs font-semibold">{label}</span>
+                              <span className="mt-0.5 block truncate text-[10px] opacity-70">
+                                {description}
+                              </span>
+                            </span>
+                            {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-indigo-500" />}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="p-2">
+
+                  <div className="border-t border-slate-200/70 px-2 pt-2 dark:border-slate-700/70">
                     <button
                       type="button"
                       onClick={logout}
-                      className="w-full text-left px-2.5 py-1.5 rounded text-xs font-medium text-[#DC2626] hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer flex items-center gap-2"
+                      role="menuitem"
+                      className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-red-600 transition-colors hover:bg-red-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 dark:text-red-300 dark:hover:bg-red-950/30"
                     >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
+                      <LogOut className="h-4 w-4" />
+                      <span>Sign out</span>
                     </button>
                   </div>
                 </div>

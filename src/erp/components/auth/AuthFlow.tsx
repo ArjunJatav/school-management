@@ -160,7 +160,7 @@ export function AuthFlow() {
   };
 
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-[#F8FAFC] dark:bg-slate-950">
+    <div className="glass-ui glass-app-background min-h-screen w-full grid grid-cols-1 lg:grid-cols-12">
       {/* Left Institutional Showcase Panel */}
       <div className="relative hidden lg:flex lg:col-span-5 xl:col-span-6 bg-[#0F172A] overflow-hidden flex-col justify-between p-12 text-white">
         {!imgError ? (
@@ -220,7 +220,7 @@ export function AuthFlow() {
 
       {/* Right Authentication Workspace */}
       <div className="lg:col-span-7 xl:col-span-6 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-7 sm:p-8">
+        <div className="glass-panel glass-frosted w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-7 sm:p-8">
           <div className="mb-6">
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <span>BharatEd ERP</span>

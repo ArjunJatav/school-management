@@ -206,7 +206,7 @@ export function SuperAdminWorkspace({ route }: { route: ErpRoute }) {
           studentCount: 0,
         },
       ],
-      brandColor: '#4F46E5',
+      brandColor: '#111827',
     });
     toast.success(`Registered ${values.name} on BharatEd ERP.`);
     schoolForm.reset();

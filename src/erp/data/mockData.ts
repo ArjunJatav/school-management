@@ -110,7 +110,7 @@ export const INITIAL_SCHOOLS: SchoolTenant[] = [
         studentCount: 1240,
       },
     ],
-    brandColor: '#4F46E5',
+    brandColor: '#111827',
     createdAt: '2024-04-15',
   },
   {
@@ -145,7 +145,7 @@ export const INITIAL_SCHOOLS: SchoolTenant[] = [
         studentCount: 640,
       },
     ],
-    brandColor: '#059669',
+    brandColor: '#4B5563',
     createdAt: '2026-10-12',
   },
 ];

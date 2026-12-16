@@ -386,7 +386,7 @@ function SchoolSettingsView() {
 
   const school = schools.find((s) => s.id === activeSchoolId) || schools[0];
   const [tab, setTab] = useState<'general' | 'roles' | 'notifications' | 'payments' | 'branding'>('general');
-  const [brandColor, setBrandColor] = useState(school.brandColor || '#4F46E5');
+  const [brandColor, setBrandColor] = useState(school.brandColor || '#111827');
   const [smsEnabled, setSmsEnabled] = useState(true);
   const [waEnabled, setWaEnabled] = useState(true);
   const [twoFaRequired, setTwoFaRequired] = useState(true);

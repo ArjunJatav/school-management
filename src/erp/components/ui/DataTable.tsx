@@ -102,7 +102,7 @@ export function DataTable<TData>({
   const filteredCount = table.getFilteredRowModel().rows.length;
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+    <div className="glass-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
       {/* Toolbar */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div className="relative flex-1 max-w-sm">
@@ -143,7 +143,7 @@ export function DataTable<TData>({
             {colsOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-1.5 w-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md shadow-lg z-30 p-2 space-y-1"
+                className="glass-popover absolute right-0 mt-1.5 w-48 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-md shadow-lg z-30 p-2 space-y-1"
               >
                 <p className="px-2 py-1 text-[11px] font-medium text-slate-400">Toggle Columns</p>
                 {table
